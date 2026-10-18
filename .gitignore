@@ -59,6 +59,7 @@ compile_commands.json
 
 # Temporary directories
 /temp/
+/data/
 
 # vcpkg
 vcpkg_installed/
