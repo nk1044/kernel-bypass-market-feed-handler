@@ -57,6 +57,9 @@ compile_commands.json
 *.bak
 *.swp
 
+# Temporary directories
+/temp/
+
 # vcpkg
 vcpkg_installed/
 
