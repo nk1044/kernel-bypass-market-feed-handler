@@ -1,0 +1,30 @@
+------ 1 -------
+
+Data Path: ./data/12302019.NASDAQ_ITCH50
+Size: 8251407909
+Total no of Messages: 268744780
+Type: A : 117145568
+Type: C : 99917
+Type: D : 114360997
+Type: E : 5722824
+Type: F : 1485888
+Type: H : 8966
+Type: I : 4024315
+Type: J : 34
+Type: K : 3
+Type: L : 215161
+Type: P : 1218602
+Type: Q : 17836
+Type: R : 8906
+Type: S : 6
+Type: U : 21639067
+Type: V : 1
+Type: X : 2787676
+Type: Y : 9013
+Time Taken: 500.410 seconds
+Messages/Second: 537049.639
+
+
+--------------------
+
+
