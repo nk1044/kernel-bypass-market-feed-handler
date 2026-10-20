@@ -1,6 +1,5 @@
 ------ 1 -------
 
-Data Path: ./data/12302019.NASDAQ_ITCH50
 Size: 8251407909
 Total no of Messages: 268,744,780
 Type: A : 117,145,568
@@ -48,9 +47,89 @@ Type: V : 1
 Type: X : 2787676
 Type: Y : 9013
 Time Taken: 5.152 seconds
-Messages/Second: 52166315.630
+Messages/Second: 52,166,315.630
 First TimeStamp: 03:04:32.057543747
 Last TimeStamp: 20:05:00.000040070
 neerajkumar@Neerajs-macbook market-feed-handler % 
 
-_____________
+--------- 3 ------------
+
+# with commands:- 
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+./build-release/market_feed_handler ./data/12302019.NASDAQ_ITCH50
+
+Size: 8251407909
+Total no of Messages: 268744780
+Type: A : 117145568
+Type: C : 99917
+Type: D : 114360997
+Type: E : 5722824
+Type: F : 1485888
+Type: H : 8966
+Type: I : 4024315
+Type: J : 34
+Type: K : 3
+Type: L : 215161
+Type: P : 1218602
+Type: Q : 17836
+Type: R : 8906
+Type: S : 6
+Type: U : 21639067
+Type: V : 1
+Type: X : 2787676
+Type: Y : 9013
+Time Taken: 2.721 seconds
+Messages/Second: 98761676.326
+First TimeStamp: 03:04:32.057543747
+Last TimeStamp: 20:05:00.000040070
+-----------
+# using nmap
+
+Size: 8251407909
+File Size: 8251407909
+Total no of Messages: 268744780
+Type: A : 117145568
+Type: C : 99917
+Type: D : 114360997
+Type: E : 5722824
+Type: F : 1485888
+Type: H : 8966
+Type: I : 4024315
+Type: J : 34
+Type: K : 3
+Type: L : 215161
+Type: P : 1218602
+Type: Q : 17836
+Type: R : 8906
+Type: S : 6
+Type: U : 21639067
+Type: V : 1
+Type: X : 2787676
+Type: Y : 9013
+Time Taken: 11.776 seconds
+Messages/Second: 22822264.622
+First TimeStamp: 03:04:32.057543747
+Last TimeStamp: 20:05:00.000040070
+
+# Why mmap is slower here (2.7 s with chunked read vs 11.8 s with mmap)
+
+- Page faults: mmap does not load the file up front. Every time the loop
+  touches a new page (16 KB on this Mac), the program stops, the kernel loads
+  that page, and the program continues. 8.25 GB / 16 KB = ~500,000 stops.
+  Chunked read() only asks the kernel ~2,000 times (8.25 GB / 4 MB), and each
+  time it copies a big block in one go. A few big copies are cheaper than many
+  small stops.
+
+- Read-ahead: with read(), macOS sees we read in order and loads the next data
+  before we ask for it. With mmap this works worse on macOS, so the loop waits
+  for the disk more often. MADV_SEQUENTIAL is only a hint.
+
+- Cache: the Mac has 16 GB RAM and the file is 8.25 GB. If the whole file
+  cannot stay in memory, part of each run comes from the SSD, so the two runs
+  may not be compared fairly.
+
+Takeaway: "mmap is faster" is not always true. It depends on the OS, page
+size, how we read the data, and what is already in memory. Measure, don't
+assume. Next: run both versions 3 times, count page faults
+(/usr/bin/time -l), and repeat in the Linux VM.

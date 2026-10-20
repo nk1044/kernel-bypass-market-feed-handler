@@ -1,12 +1,14 @@
 #include <iostream>
-#include <fstream>
 #include <cstdint>
-#include <vector>
 #include <iomanip>
 #include <sstream>
 #include <array>
 #include <chrono>
-#include <algorithm>
+#include <filesystem>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 using namespace std;
 
@@ -59,7 +61,7 @@ void printHeader(const uint8_t* msg){
 int main(int argc, char* argv[]) {
 
     if(argc < 2){
-        cerr << "Usage: ./a.out <Data Path>" << endl;
+        cerr << "Usage: ./market_feed_handler <Data Path>" << endl;
         return 1;
     }
 
@@ -67,12 +69,40 @@ int main(int argc, char* argv[]) {
 
     cout << "Data Path: " << data_path << endl;
 
-    ifstream file(data_path, ios::binary);
+    int fd = open(data_path.c_str(), O_RDONLY);
 
-    if(!file){
+    if(fd == -1){
         cerr << "Failed to open file\n";
         return 1;
     }
+
+    struct stat st;
+
+    if(fstat(fd, &st) == -1){
+        cerr << "Failed to get file size\n";
+        close(fd);
+        return 1;
+    }
+
+    uint64_t file_size = static_cast<uint64_t>(st.st_size);
+
+    if(file_size == 0){
+        cout << "Empty file\n";
+        close(fd);
+        return 0;
+    }
+
+    const uint8_t* data = static_cast<const uint8_t*>(
+        mmap(nullptr, file_size, PROT_READ, MAP_PRIVATE, fd, 0)
+    );
+
+    if(data == MAP_FAILED){
+        cerr << "Failed to map file\n";
+        close(fd);
+        return 1;
+    }
+
+    madvise(const_cast<uint8_t*>(data), file_size, MADV_SEQUENTIAL);
 
     uint64_t total_n_msg = 0;
     uint64_t total_bytes = 0;
@@ -80,57 +110,54 @@ int main(int argc, char* argv[]) {
     uint64_t first_timestamp = 0;
     uint64_t last_timestamp = 0;
 
-    const size_t CHUNK_SIZE = 4 * 1024 * 1024;
-    vector<uint8_t> buffer(CHUNK_SIZE + 65537);
-    size_t available = 0;
-    size_t pos = 0;
-
     auto start = chrono::steady_clock::now();
 
-    while(true){
+    while(total_bytes < file_size){
 
-        if(available - pos < 2){
-            size_t remaining = available - pos;
-            if(remaining > 0) memmove(buffer.data(), buffer.data() + pos, remaining);
-            file.read(reinterpret_cast<char*>(buffer.data() + remaining), CHUNK_SIZE);
-            size_t bytes_read = static_cast<size_t>(file.gcount());
-            available = remaining + bytes_read;
-            pos = 0;
-            if(available < 2) break;
+        uint64_t remaining = file_size - total_bytes;
+
+        if(remaining < 2){
+            cerr << "ERROR: Incomplete message length at offset "
+                 << total_bytes << endl;
+            break;
         }
 
-        uint16_t len = (static_cast<uint16_t>(buffer[pos]) << 8) | buffer[pos + 1];
+        uint16_t len = (static_cast<uint16_t>(data[total_bytes]) << 8)
+                     | data[total_bytes + 1];
 
-        if(len == 0) break;
-
-        size_t msg_size = 2 + len;
-
-        while(available - pos < msg_size){
-            size_t remaining = available - pos;
-            if(remaining > 0) memmove(buffer.data(), buffer.data() + pos, remaining);
-            pos = 0;
-            available = remaining;
-            size_t need = max(CHUNK_SIZE, msg_size - available);
-            file.read(reinterpret_cast<char*>(buffer.data() + available), need);
-            size_t bytes_read = static_cast<size_t>(file.gcount());
-            available += bytes_read;
-            if(available < msg_size){
-                cerr << "Incomplete message at end of file\n";
-                break;
-            }
+        if(len == 0){
+            cerr << "ERROR: Invalid message length 0 at offset "
+                 << total_bytes << endl;
+            break;
         }
 
-        if(available < msg_size) break;
-        const uint8_t* i_msg = buffer.data() + pos + 2;
+        uint64_t msg_size = 2 + len;
+
+        if(remaining < msg_size){
+            cerr << "ERROR: Incomplete message at offset "
+                 << total_bytes << endl;
+            break;
+        }
+
+        const uint8_t* i_msg = data + total_bytes + 2;
+
+        // The timestamp parser reads through i_msg[10].
+        if(len < 11){
+            cerr << "ERROR: Message too short for timestamp at offset "
+                 << total_bytes << endl;
+            break;
+        }
+
         uint64_t curr_timestamp = getMsgTimeStamp(i_msg);
 
-        if(first_timestamp == 0) first_timestamp = curr_timestamp;
+        if(total_n_msg == 0)
+            first_timestamp = curr_timestamp;
+
         last_timestamp = curr_timestamp;
+
         total_bytes += msg_size;
         total_n_msg++;
         freq[static_cast<uint8_t>(getMsgType(i_msg))]++;
-        
-        pos += msg_size;
     }
 
     auto end = chrono::steady_clock::now();
@@ -138,7 +165,18 @@ int main(int argc, char* argv[]) {
     double elapsed_seconds =
         chrono::duration<double>(end - start).count();
 
+    if(total_bytes == file_size){
+        cout << "File validation: OK" << endl;
+    }
+    else{
+        cerr << "ERROR: File size mismatch. Processed "
+             << total_bytes << " bytes out of "
+             << file_size << " bytes. Offset: "
+             << total_bytes << endl;
+    }
+
     cout << "Size: " << total_bytes << endl;
+    cout << "File Size: " << file_size << endl;
     cout << "Total no of Messages: " << total_n_msg << endl;
 
     for(int t = 0; t < 256; t++){
@@ -154,6 +192,9 @@ int main(int argc, char* argv[]) {
          << endl;
     cout << "First TimeStamp: " << formatTimeStamp(first_timestamp) << endl;
     cout << "Last TimeStamp: " << formatTimeStamp(last_timestamp) << endl;
+
+    munmap(const_cast<uint8_t*>(data), file_size);
+    close(fd);
 
     return 0;
 }

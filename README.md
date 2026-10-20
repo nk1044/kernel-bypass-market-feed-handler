@@ -175,6 +175,23 @@ Sample NASDAQ TotalView-ITCH 5.0 files are available from NASDAQ's public
 [ITCH sample data](https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/). Data files are not
 committed to this repository.
 
+To download one day into `data/`:
+
+```bash
+scripts/fetch_itch.sh               # default day: 12302019
+scripts/fetch_itch.sh --list        # list available days
+```
+
+## Build and Run
+
+Release build (optimised, use this for timing):
+
+```bash
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+./build-release/market_feed_handler ./data/12302019.NASDAQ_ITCH50
+```
+
 ## License
 
 See [LICENSE](LICENSE).
