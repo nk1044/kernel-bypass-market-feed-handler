@@ -2,6 +2,32 @@
 
 Data Path: ./data/12302019.NASDAQ_ITCH50
 Size: 8251407909
+Total no of Messages: 268,744,780
+Type: A : 117,145,568
+Type: C : 99,917
+Type: D : 114,360,997
+Type: E : 5,722,824
+Type: F : 1,485,888
+Type: H : 8,966
+Type: I : 4,024,315
+Type: J : 34
+Type: K : 3
+Type: L : 215,161
+Type: P : 1,218,602
+Type: Q : 17,836
+Type: R : 8,906
+Type: S : 6
+Type: U : 21,639,067
+Type: V : 1
+Type: X : 2,787,676
+Type: Y : 9,013
+Time Taken: 500.410 seconds
+Messages/Second: 537049.639
+
+
+--------- 2 ----------
+
+Size: 8251407909
 Total no of Messages: 268744780
 Type: A : 117145568
 Type: C : 99917
@@ -21,10 +47,10 @@ Type: U : 21639067
 Type: V : 1
 Type: X : 2787676
 Type: Y : 9013
-Time Taken: 500.410 seconds
-Messages/Second: 537049.639
+Time Taken: 5.152 seconds
+Messages/Second: 52166315.630
+First TimeStamp: 03:04:32.057543747
+Last TimeStamp: 20:05:00.000040070
+neerajkumar@Neerajs-macbook market-feed-handler % 
 
-
---------------------
-
-
+_____________
