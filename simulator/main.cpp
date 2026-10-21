@@ -10,6 +10,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "common/byte_order.h"
+
 using namespace std;
 
 string formatTimeStamp(uint64_t timestamp) {
@@ -34,19 +36,15 @@ char getMsgType(const uint8_t* msg){
 }
 
 uint16_t getMsgLocate(const uint8_t* msg){
-    return (static_cast<uint16_t>(msg[1]) << 8) | msg[2];
+    return read_be16(msg + 1);
 }
 
 uint16_t getMsgTracking(const uint8_t* msg){
-    return (static_cast<uint16_t>(msg[3]) << 8) | msg[4];
+    return read_be16(msg + 3);
 }
 
 uint64_t getMsgTimeStamp(const uint8_t* msg){
-    uint64_t timestamp = 0;
-    for(int i = 0; i < 6; i++){
-        timestamp = (timestamp << 8) | msg[i + 5];
-    }
-    return timestamp;
+    return read_be48(msg + 5);
 }
 
 void printHeader(const uint8_t* msg){
@@ -122,8 +120,7 @@ int main(int argc, char* argv[]) {
             break;
         }
 
-        uint16_t len = (static_cast<uint16_t>(data[total_bytes]) << 8)
-                     | data[total_bytes + 1];
+        uint16_t len = read_be16(data + total_bytes);
 
         if(len == 0){
             cerr << "ERROR: Invalid message length 0 at offset "

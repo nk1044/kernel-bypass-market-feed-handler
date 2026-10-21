@@ -192,6 +192,23 @@ cmake --build build-release
 ./build-release/market_feed_handler ./data/12302019.NASDAQ_ITCH50
 ```
 
+## Tests
+
+Unit tests use GoogleTest, which CMake downloads the first time you configure.
+
+```bash
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+ctest --test-dir build-release --output-on-failure
+```
+
+Run one test binary directly (shows each test by name):
+
+```bash
+./build-release/libs/libs_tests
+./build-release/libs/libs_tests --gtest_filter='ByteOrderTest.*48*'   # only matching tests
+```
+
 ## License
 
 See [LICENSE](LICENSE).
