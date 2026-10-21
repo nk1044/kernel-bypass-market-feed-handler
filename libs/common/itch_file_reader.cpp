@@ -1,4 +1,5 @@
 #include "common/itch_file_reader.h"
+#include "common/byte_order.h"
 
 #include <cerrno>
 #include <cstring>
