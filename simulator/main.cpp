@@ -5,7 +5,6 @@
 #include <array>
 #include <chrono>
 #include <string>
-#include <system_error>
 
 #include "common/byte_order.h"
 #include "common/itch_file_reader.h"
@@ -43,16 +42,6 @@ uint16_t getMsgTracking(const uint8_t* msg) {
 
 uint64_t getMsgTimeStamp(const uint8_t* msg) {
     return read_be48(msg + 5);
-}
-
-void printHeader(const uint8_t* msg) {
-    char type = getMsgType(msg);
-    uint16_t locate = getMsgLocate(msg);
-    uint16_t tracking = getMsgTracking(msg);
-    uint64_t timestamp = getMsgTimeStamp(msg);
-
-    cout << type << " " << locate << " " << tracking << " "
-         << formatTimeStamp(timestamp);
 }
 
 int main(int argc, char* argv[]) {
@@ -141,9 +130,6 @@ int main(int argc, char* argv[]) {
 
         return total_bytes == file_size ? 0 : 1;
 
-    } catch (const system_error& e) {
-        cerr << "ERROR: " << e.what() << endl;
-        return 1;
     } catch (const exception& e) {
         cerr << "ERROR: " << e.what() << endl;
         return 1;
