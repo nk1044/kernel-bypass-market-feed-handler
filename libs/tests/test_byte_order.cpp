@@ -31,3 +31,18 @@ TEST(ByteOrderTest, ReadsMaximum48BitValue) {
     uint8_t bytes[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     EXPECT_EQ(read_be48(bytes), 0xFFFFFFFFFFFFULL);
 }
+
+TEST(ByteOrderTest, ReadsFirstMessageLengthFromFile) {
+    uint8_t bytes[] = {0x00, 0x0c};  // first 2 bytes of the ITCH file
+    EXPECT_EQ(read_be16(bytes), 12);
+}
+
+TEST(ByteOrderTest, Reads16BitValueWithHighBitSet) {
+    uint8_t bytes[] = {0x80, 0x00};
+    EXPECT_EQ(read_be16(bytes), 32768);
+}
+
+TEST(ByteOrderTest, Reads48BitValueWithHighBitSet) {
+    uint8_t bytes[] = {0x80, 0x00, 0x00, 0x00, 0x00, 0x00};
+    EXPECT_EQ(read_be48(bytes), 0x800000000000ULL);
+}
