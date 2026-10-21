@@ -20,7 +20,8 @@ include(GoogleTest)
 
 add_subdirectory(libs)
 
-add_executable(market_feed_handler simulator/main.cpp)
+add_executable(market_feed_handler simulator/main.cpp
+    libs/common/itch_file_reader.cpp)
 target_link_libraries(market_feed_handler PRIVATE common)
 
 target_compile_options(market_feed_handler PRIVATE
