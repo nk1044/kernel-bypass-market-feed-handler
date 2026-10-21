@@ -5,13 +5,22 @@ add_library(common
 target_include_directories(common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(common PRIVATE -Wall -Wextra -Wpedantic)
 
+# MoldUDP64 packet encode/decode. Uses the byte-order helpers from common.
+add_library(moldudp
+    moldudp/moldudp64.cpp
+)
+target_include_directories(moldudp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(moldudp PUBLIC common)
+target_compile_options(moldudp PRIVATE -Wall -Wextra -Wpedantic)
+
 # Unit tests
 add_executable(libs_tests
     tests/test_byte_order.cpp
     tests/test_itch_file_reader.cpp
+    tests/test_moldudp64.cpp
 )
 
-target_link_libraries(libs_tests PRIVATE common GTest::gtest_main)
+target_link_libraries(libs_tests PRIVATE moldudp GTest::gtest_main)  # moldudp brings common
 target_compile_options(libs_tests PRIVATE -Wall -Wextra -Wpedantic)
 
 include(GoogleTest)

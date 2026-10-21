@@ -109,3 +109,34 @@ TEST(ByteOrderTest, ReadsFirstMessageLengthFromFile) {
     uint8_t bytes[] = {0x00, 0x0c};
     EXPECT_EQ(read_be16(bytes), 12);
 }
+
+// Test byte writting
+
+TEST(ByteOrderTest, WriteAndReadBE16) {
+    uint8_t bytes[2]{};
+    uint16_t value = 0x1234;
+
+    write_be16(bytes, value);
+
+    EXPECT_EQ(bytes[0], 0x12);
+    EXPECT_EQ(bytes[1], 0x34);
+    EXPECT_EQ(read_be16(bytes), value);
+}
+
+TEST(ByteOrderTest, WriteAndReadBE64) {
+    uint8_t bytes[8]{};
+    uint64_t value = 0x0123456789ABCDEFULL;
+
+    write_be64(bytes, value);
+
+    const uint8_t expected[] = {
+        0x01, 0x23, 0x45, 0x67,
+        0x89, 0xAB, 0xCD, 0xEF
+    };
+
+    for (int i = 0; i < 8; ++i) {
+        EXPECT_EQ(bytes[i], expected[i]);
+    }
+
+    EXPECT_EQ(read_be64(bytes), value);
+}

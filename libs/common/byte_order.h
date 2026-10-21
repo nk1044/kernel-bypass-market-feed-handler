@@ -41,3 +41,17 @@ inline uint64_t read_be48(const uint8_t* p) {
 inline uint64_t read_be64(const uint8_t* p) {
     return read_be<8>(p);
 }
+
+// Write a 2-byte big-endian unsigned integer.
+inline void write_be16(uint8_t* p, uint16_t value) {
+    p[0] = static_cast<uint8_t>(value >> 8);
+    p[1] = static_cast<uint8_t>(value);
+}
+
+// Write an 8-byte big-endian unsigned integer.
+inline void write_be64(uint8_t* p, uint64_t value) {
+    for (int i = 7; i >= 0; --i) {
+        p[i] = static_cast<uint8_t>(value);
+        value >>= 8;
+    }
+}
