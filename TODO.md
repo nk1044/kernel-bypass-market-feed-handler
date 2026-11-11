@@ -8,7 +8,7 @@ A feed handler sits where three fields meet: **market structure**, **binary prot
 
 ### A. The domain: what is a market, and what is the data describing?
 
-- [ ] **"Trading and Exchanges" by Larry Harris** ([publisher page](https://global.oup.com/academic/product/trading-and-exchanges-9780195144703)), chapters 1–8 and 13–14 only (order types, limit order books, bid/ask, spread, market makers, liquidity)
+- [ ] **"Trading and Exchanges" by Larry Harris** ([publisher page](https://www.acsu.buffalo.edu/~keechung/MGF743/Readings/Trading-Exchanges-Market-Microstructure-Practitioners%20Draft%20Copy.pdf)), chapters 1–8 and 13–14 only (order types, limit order books, bid/ask, spread, market makers, liquidity)
 - [ ] **"Algorithmic Trading and DMA" by Barry Johnson** ([Goodreads](https://www.goodreads.com/book/show/7346602)), chapters on market microstructure, order types and market data (L1/L2/L3, how feeds work)
 - [ ] **Databento microstructure guide** (free): [index of all terms](https://databento.com/microstructure)
   - [ ] [What are market data schemas?](https://databento.com/blog/market-data-schemas) (blog post: L1/L2/L3, MBO vs MBP)
