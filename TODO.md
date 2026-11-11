@@ -1,6 +1,35 @@
 # TODO: Background Before Building the Feed Handler
 
-A feed handler sits where three fields meet: **market structure**, **binary protocols and networking**, and **low-latency C++**. Work through the reading first, then the warm-up projects.
+A feed handler sits where three fields meet: **market structure**, **binary protocols and networking**, and **low-latency C++**. Start with the Part 0 fast track (about 6–8 hours of video and short reads), then use Part 1 to go deeper, then do the warm-up projects.
+
+---
+
+## Part 0: Fast track (videos and short reads first)
+
+### Day 1: How a market works (about 2 hours)
+
+- [ ] **Zerodha Varsity, "Introduction to Stock Markets"**: [module index](https://zerodha.com/varsity/module/introduction-to-stock-markets/). Read just two short chapters:
+  - [ ] [Understanding the various order types](https://zerodha.com/varsity/chapter/understanding-the-various-order-types/) (limit, market, stop-loss)
+  - [ ] [The trading terminal](https://zerodha.com/varsity/chapter/the-trading-terminal) (market depth, bid/ask, what a screen of L2 data looks like)
+- [ ] **Optiver explainers** (short pages, each with a video): [Market making](https://www.optiver.com/insights/explainers/market-making/) · [Electronic trading](https://www.optiver.com/insights/explainers/electronic-trading/)
+- [ ] **Databento glossary**: skim the [MBO](https://databento.com/microstructure/mbo), [MBP](https://databento.com/microstructure/mbp) and [Level 3](https://databento.com/microstructure/level-3-market-data) pages
+
+### Day 2: Order books and exchanges (about 3 hours)
+
+- [ ] **Financial Markets Microstructure (University of Copenhagen), on YouTube.** Watch two lectures:
+  - [ ] [Lecture 1: Concepts and Institutions](https://www.youtube.com/watch?v=nPqat782ADI)
+  - [ ] [Lecture 6: Limit Order Book Markets](https://www.youtube.com/watch?v=pO5dppc5N6s)
+  - The [full playlist](https://www.youtube.com/playlist?list=PL4pUs4P_j1Wa2_P1lw44kFWWjKDTGUY7S) is optional.
+- [ ] **Brian Nigito (Jane Street), "How to Build an Exchange"**: [YouTube](https://www.youtube.com/watch?v=b1e4t2k2KJY) · [transcript](https://www.janestreet.com/tech-talks/building-an-exchange/). **The most relevant video for this project.** It covers matching engines, sequenced streams, multicast market data, gaps and retransmission.
+- [ ] **Signals and Threads podcast, "Multicast and the Markets"** (Brian Nigito): [episode + transcript](https://signalsandthreads.com/multicast-and-the-markets/). Explains why exchanges use multicast UDP, which is the reason MoldUDP64 exists. Good while commuting.
+
+### Day 3: Low-latency C++ (about 3 hours)
+
+- [ ] [Carl Cook, "When a Microsecond Is an Eternity" (CppCon 2017)](https://www.youtube.com/watch?v=NH1Tta7purM)
+- [ ] [David Gross, "Trading at Light Speed" (Meeting C++ 2022)](https://www.youtube.com/watch?v=8uAW5FQtcvE): an easier version of his 2024 talk below
+- [ ] [Gil Tene, "How NOT to Measure Latency"](https://www.youtube.com/watch?v=lJ8ydIuPFeU)
+
+**After Part 0:** you should be able to explain most of the terms in the checklist below. Then open the [ITCH spec](https://nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf) and start projects 1 and 2. Use the books in Part 1 when a specific concept still feels fuzzy, not cover to cover.
 
 ---
 
@@ -83,10 +112,10 @@ After #2 and #6, the real project becomes "glue #6 to #2," with #3 underneath an
 
 ## Suggested start
 
-1. [Harris](https://global.oup.com/academic/product/trading-and-exchanges-9780195144703) (selected chapters) + [Databento guide](https://databento.com/microstructure)
-2. [Carl Cook talk](https://www.youtube.com/watch?v=NH1Tta7purM)
-3. Projects 1 and 2
-4. Re-read the [ITCH spec](https://nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf)
+1. Part 0 fast track (3 days)
+2. Projects 1 and 2
+3. Re-read the [ITCH spec](https://nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf)
+4. Dip into Part 1 books only for the concepts that are still unclear
 
 ---
 
