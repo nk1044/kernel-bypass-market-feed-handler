@@ -136,6 +136,9 @@ bool parseSimConfig(const std::vector<std::string>& args, SimConfig& config, std
             ok = toPort(value, config.port);
         } else if (option == "--iface-addr") {
             config.iface_addr = value;
+        } else if (option == "--multicast-loop") {
+            config.multicast_loop = (value == "on" || value == "1" || value == "yes");
+            ok = config.multicast_loop || value == "off" || value == "0" || value == "no";
         } else if (option == "--retrans-port") {
             ok = toPort(value, config.retrans_port);
         } else if (option == "--session") {
@@ -238,6 +241,7 @@ void printSimUsage(std::ostream& out) {
            "  --group IP                 multicast group (239.1.1.1)\n"
            "  --port N                   feed port (30001)\n"
            "  --iface-addr IP            interface to send from (10.10.0.1)\n"
+           "  --multicast-loop on|off    deliver to this host too (off; on for loopback tests)\n"
            "  --retrans-port N           retransmission port (30002)\n"
            "  --session TEXT             MoldUDP64 session, <= 10 chars (file date)\n"
            "  --mode max|realtime|scaled|window   pacing (max)\n"

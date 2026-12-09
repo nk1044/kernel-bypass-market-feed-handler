@@ -14,6 +14,7 @@ struct SimConfig {
     std::string group = "239.1.1.1";
     uint16_t port = 30001;
     std::string iface_addr = "10.10.0.1";
+    bool multicast_loop = false;  // on = also deliver to this host (single-machine tests)
     uint16_t retrans_port = 30002;
     std::string session;  // empty = taken from the file name (e.g. 12302019)
 
