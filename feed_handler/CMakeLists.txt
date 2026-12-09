@@ -18,6 +18,10 @@ add_executable(itch_count apps/itch_count.cpp)
 target_link_libraries(itch_count PRIVATE itch)
 set_warnings(itch_count)
 
+add_executable(book_compare apps/book_compare.cpp)
+target_link_libraries(book_compare PRIVATE book)
+set_warnings(book_compare)
+
 # Micro-benchmarks
 add_executable(timer_bench bench/timer_bench.cpp)
 target_link_libraries(timer_bench PRIVATE common)
