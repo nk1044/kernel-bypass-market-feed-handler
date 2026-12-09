@@ -47,13 +47,16 @@ public:
         }
         messages_++;
 
-        // T4 - T2: user-space receive -> book updated
+        // Nothing is measured during the warm-up (e.g. the fast-forward
+        // before a window-mode replay).
         if (sequence > warmup_) {
+            // T4 - T2: user-space receive -> book updated
             latency_.record(readCounter() - rx_ticks);
-        }
 
-        if (sequence % e2e_every_ == 0 && e2e_.size() < e2e_.capacity()) {
-            e2e_.push_back({sequence, monotonicNs()});
+            // T4 samples for wire_latency (T4 - T0)
+            if (sequence % e2e_every_ == 0 && e2e_.size() < e2e_.capacity()) {
+                e2e_.push_back({sequence, monotonicNs()});
+            }
         }
 
         if (sequence == snapshot_at_) {
