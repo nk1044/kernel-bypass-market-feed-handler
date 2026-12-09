@@ -5,6 +5,11 @@ add_library(itch INTERFACE)
 target_include_directories(itch INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(itch INTERFACE common)
 
+# Programs
+add_executable(itch_count apps/itch_count.cpp)
+target_link_libraries(itch_count PRIVATE itch)
+set_warnings(itch_count)
+
 # Micro-benchmarks
 add_executable(timer_bench bench/timer_bench.cpp)
 target_link_libraries(timer_bench PRIVATE common)

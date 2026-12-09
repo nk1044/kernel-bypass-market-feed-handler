@@ -29,7 +29,3 @@ include(GoogleTest)
 
 add_subdirectory(libs)
 add_subdirectory(feed_handler)
-
-add_executable(market_feed_handler simulator/main.cpp)
-target_link_libraries(market_feed_handler PRIVATE common)
-set_warnings(market_feed_handler)
