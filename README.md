@@ -1,306 +1,212 @@
 # Kernel-Bypass Market Data Feed Handler
 
-A low-latency market data feed handler that receives NASDAQ TotalView-ITCH 5.0 over
-MoldUDP64 multicast and builds real-time order books. Kernel bypass, as used in HFT
-systems, is the focus.
+A low-latency market data feed handler in C++20. It receives **NASDAQ TotalView-ITCH 5.0**
+over **MoldUDP64 multicast**, recovers lost packets through retransmission, and maintains a
+live order book for every stock.
 
-The same parser and order book sit behind three receive paths, so their latency can be
-compared fairly:
+The same decode → recovery → parse → book pipeline runs behind **five Linux receive paths**,
+so their latency can be compared on identical code:
 
-1. **Standard sockets**: blocking UDP multicast receive, plus a `recvmmsg` batched variant.
-2. **Busy-polling sockets**: non-blocking spin loop on an isolated core, plus the kernel's `SO_BUSY_POLL` variant.
-3. **AF_XDP**: packets go from the NIC driver into user-space UMEM through an XDP/eBPF
-   redirect, which skips most of the kernel network stack.
+| Path | How packets reach the program |
+|------|-------------------------------|
+| `blocking` | `recvmsg`; the thread sleeps until a packet arrives |
+| `recvmmsg` | many packets per system call |
+| `busypoll` | non-blocking socket read in a spin loop on an isolated core |
+| `kbusypoll` | kernel busy polling (`SO_BUSY_POLL`) inside the read call |
+| `xdp` | **AF_XDP kernel bypass**: an XDP/eBPF program redirects feed frames into user-space memory, skipping the kernel network stack |
 
-## Goals
+## Results
 
-- Zero-copy ITCH 5.0 parsing (big-endian fields, fixed-point prices, frequency-ordered dispatch).
-- Allocation-free order book on the hot path: preallocated pools, an open-addressing order-ID map, and cache-aware price levels.
-- An exchange simulator that replays ITCH files as MoldUDP64 packets, with replay-speed control, burst mode, fault injection (drops, reordering, duplicates) and a retransmission server.
-- Sequence-gap detection and recovery: buffer, request, replay in order, drop duplicates, and mark books stale when recovery takes too long.
-- Single-threaded and pipelined (lock-free SPSC ring) threading models.
-- Honest latency measurement: calibrated hardware counter, preallocated sample buffers, and p50/p90/p99/p99.9/max over millions of messages.
+### Wire-to-book latency by receive path
 
-## Roadmap
+Time from the exchange simulator's `send()` to the order book being updated, for every
+message of the **09:30 market open** (09:30:00–09:31:00, 2.42 M messages in 1.49 M packets),
+replayed at real speed from a real NASDAQ day (2019-12-30). Median run of 3 per
+configuration.
 
-| Phase | Description | Status | Write-up |
-|-------|-------------|--------|----------|
-| 1 | Environment setup, system tuning and measurement harness | Done | [01](docs/01.phase1.md) |
-| 2 | ITCH 5.0 parser and order book (file-based) | Done, verified on a full day | [03](docs/03.phase2-itch-and-book.md) |
-| 3 | Exchange simulator (MoldUDP64 multicast replay + fault injection) | Done | [02](docs/02.exchange-simulator.md) |
-| 4 | Baseline receiver with standard sockets | Done | [04](docs/04.network-feed-handler.md) |
-| 5 | Gap detection and recovery | Done, books identical under faults | [04](docs/04.network-feed-handler.md) |
-| 6 | Busy polling and threading model | Done | [04](docs/04.network-feed-handler.md) |
-| 7 | AF_XDP kernel bypass | Done, verified on Linux (generic mode) | [04](docs/04.network-feed-handler.md) |
-| 8 | Measurement, profiling and results | Dev-VM results done; bare-metal pending | [05](docs/05.results-dev-vm.md) |
+| Receive path | Threads | p50 | p99 | p99.9 | Max |
+|--------------|---------|-----|-----|-------|-----|
+| **AF_XDP** | 1 | **3.8 µs** | **3.4 ms** | **6.8 ms** | 11.6 ms |
+| Busy-poll socket | 1 | 4.7 µs | 4.0 ms | 21.5 ms | 25.5 ms |
+| Busy-poll socket | 2 | 6.9 µs | 9.2 ms | 14.9 ms | 31.7 ms |
+| AF_XDP | 2 | 7.2 µs | 10.2 ms | 19.9 ms | 64.1 ms |
+| `recvmmsg` | 1 | 995 µs | 8.2 ms | 17.1 ms | 37.8 ms |
+| Blocking `recvmsg` | 1 | 1,035 µs | 8.9 ms | 19.0 ms | 37.7 ms |
+| `SO_BUSY_POLL` | 1 | 1,129 µs | 8.3 ms | 21.7 ms | 46.7 ms |
+| `SO_BUSY_POLL` | 2 | 1,500 µs | 13.5 ms | 22.0 ms | 70.7 ms |
+| `recvmmsg` | 2 | 1,626 µs | 14.3 ms | 18.5 ms | 25.2 ms |
+| Blocking `recvmsg` | 2 | 2,118 µs | 14.1 ms | 24.0 ms | 68.2 ms |
 
-Design: [docs/00.project-design.md](docs/00.project-design.md) ·
-decisions: [docs/decisions.md](docs/decisions.md) ·
-optimisation log: [docs/optimisation-log.md](docs/optimisation-log.md)
+![Wire-to-book latency CDF](results/dev-vm/20261209/latency_cdf.png)
 
-## Environment
+**What it shows**
 
-Development and benchmarking happen on a single Linux virtual machine. The simulator and
-the receiver talk over a `veth` pair, so AF_XDP runs in **generic (copy) mode**. Bypass
-gains in this setup will be smaller than on bare metal with a NIC that supports native
-zero-copy mode (for example Intel i40e/ice or NVIDIA mlx5).
+- **Never sleeping is worth ~200× at the median.** Every path whose thread sleeps sits near
+  1 ms. In a VM, a halted vCPU takes about a millisecond to wake for the next packet. The
+  busy-poll socket and AF_XDP never sleep and reach 4.7 µs and 3.8 µs. The gap held at a
+  quarter of the load, so it is wake-up cost, not queueing.
+- **AF_XDP beats the busy-poll socket by ~20%**, even in generic mode on a veth, the
+  weakest XDP mode. It skips the IP/UDP stack and the socket queue, and it has the
+  tightest tail (p99.9 6.8 ms vs 21.5 ms).
+- **Batching doesn't help a sleeping thread.** `recvmmsg` saves system calls but performs
+  like plain blocking.
+- **`SO_BUSY_POLL` does nothing on veth.** It polls the NIC's hardware queue, and a veth
+  has none.
+- **One thread beats two at this rate.** Handing every message to a book thread adds a
+  cross-core transfer, and the book is never the bottleneck at ~40 k messages/s.
 
-| Component | Value |
-|-----------|-------|
-| OS | Ubuntu (latest release) |
-| Kernel | `uname -r` |
-| Architecture | `uname -m` |
-| CPU | `lscpu` |
-| vCPUs / RAM | `nproc` / `free -h` |
-| Compiler | GCC 14 / Clang |
-| Build | CMake + Ninja |
-| Language | C++20 |
+**Read the tails with care.** p99 and above are dominated by the simulator: on the VM it
+can't send one packet per system call fast enough at the open, falls behind, and catches
+up in bursts that queue at the receiver. The medians and the ranking of the paths are the
+reliable results. Full analysis: [docs/05.results-dev-vm.md](docs/05.results-dev-vm.md);
+raw data: [results/dev-vm/20261209/](results/dev-vm/20261209/).
 
-Every benchmark result records the kernel version, CPU model, NIC/driver and AF_XDP mode.
+**Test machine:** UTM virtual machine on an Apple Silicon Mac. Ubuntu 26.04, Linux 7.0,
+aarch64, 6 vCPUs, 7.2 GB RAM. Feed handler on isolated cores 2–3 (`isolcpus`,
+`nohz_full`), simulator on cores 4–5. Simulator and receiver are joined by a veth pair,
+with the simulator in its own network namespace. AF_XDP runs in generic (copy) mode;
+libxdp 1.6.2, libbpf 1.6.3, GCC 15.2.
 
-## Machine Setup
+### Correctness
 
-### 1. Packages
+| Check | Result |
+|-------|--------|
+| Full trading day parsed: 268,744,780 messages, 8.25 GB | 0 bad lengths, 0 unknown types |
+| Fast book vs reference book (`std::map` based), compared after every update | identical across all 263,241,937 book updates |
+| Heap allocations in the parse + book hot path | 0 |
+| Fault suite: 4 receive paths × 2 threading models × 7 fault modes (drop, burst loss, reorder, duplicate, all combined, lost retransmissions, none) | **56/56** network-built books identical to the file replay |
+| Simulator integration over veth (clean, faults, reproducible seeds, retransmission, timed replay) | 8/8 pass |
+| Unit tests (GoogleTest) | 243 pass, also under ASan/UBSan and TSan |
+
+### Component benchmarks
+
+Measured on the development Mac (Apple Silicon, Release build).
+
+| Component | Result |
+|-----------|--------|
+| File replay: ITCH parse + fast book update | ~5.5 M msgs/s, p50 125 ns per message |
+| Exchange simulator, full day, max speed | 10.1 M msgs/s |
+| SPSC ring handoff between two cores | ~60 ns one way, 92 M items/s |
+
+## How it works
+
+```
+ EXCHANGE SIMULATOR (namespace exch)                 FEED HANDLER
+ ┌──────────────────────────────────────┐            ┌──────────────────────────────────────────┐
+ │ ITCH file ─► packer ─► pacer ─► faults ─► sender ──┼─ multicast ─► receive path (one of five)  │
+ │               │                       │            │                │                         │
+ │            history ◄── retransmission ◄┼── request ─┤        MoldUDP64 decode                  │
+ │                         server ───────┼── reply ──►│                │                         │
+ └──────────────────────────────────────┘            │        sequence gate (gaps, reorder,     │
+                                                      │        duplicates, retransmission)       │
+                                                      │                │  in order, exactly once │
+                                                      │        ITCH parser ─► order book          │
+                                                      └──────────────────────────────────────────┘
+```
+
+- **ITCH parser:** a `switch` on the message type reads big-endian fields straight from
+  the receive buffer and calls a handler given as a template parameter, so the book update
+  inlines into the parser. No copies, no allocation.
+- **Order book:** a preallocated pool of 12-byte orders, an open-addressing hash map
+  (linear probing, backward-shift deletion) from order ID to slot, and per-side sorted
+  price levels with the best price at the back. Verified against a slow reference book.
+- **Sequence gate:** buffers out-of-order packets, requests missing ranges from the
+  retransmission server, drops duplicates, retries on timeout, and marks books stale if
+  recovery fails. The no-gap path costs one comparison per packet.
+- **AF_XDP path:** an eBPF program matches the feed's group and port and redirects those
+  frames to an AF_XDP socket; everything else goes to the normal stack. User space owns
+  the UMEM and the Fill/RX rings and parses Ethernet/IPv4/UDP itself.
+- **Threading:** one thread does everything, or a receive thread hands messages to a book
+  thread through a lock-free SPSC ring.
+- **Exchange simulator:** replays an ITCH file as MoldUDP64 multicast at max speed, real
+  speed, scaled speed or a time window. Seeded fault injection (drop, burst drop, reorder,
+  duplicate), and a retransmission server that rebuilds any message from the file.
+- **Measurement:** CPU counter timestamps (`cntvct_el0` / `rdtsc`) into preallocated
+  arrays, percentiles computed after the run. Wire-to-book latency joins simulator send
+  times with book-update times.
+
+Design rationale: [docs/decisions.md](docs/decisions.md) · optimisation log:
+[docs/optimisation-log.md](docs/optimisation-log.md) · full design:
+[docs/00.project-design.md](docs/00.project-design.md)
+
+## Build and test
+
+Requires CMake ≥ 3.20, Ninja and a C++20 compiler. AF_XDP needs Linux with `libxdp-dev`,
+`libbpf-dev` and `clang`; CMake then prints `AF_XDP support: ON` and also builds the XDP
+program. Everything else builds on macOS too.
 
 ```bash
-sudo apt update
-sudo apt install -y build-essential gcc-14 g++-14 clang llvm lldb gdb \
-  cmake ninja-build git ccache pkg-config \
-  linux-tools-common linux-tools-generic linux-tools-$(uname -r) \
-  linux-headers-$(uname -r) \
-  libbpf-dev libxdp-dev xdp-tools libelf-dev zlib1g-dev \
-  tcpdump iproute2 ethtool numactl
-```
-
-- `clang` / `llvm`: compile the XDP eBPF program.
-- `linux-tools-*`: `perf`, `bpftool`, `cpupower`.
-- `libbpf-dev` / `libxdp-dev` / `xdp-tools`: AF_XDP sockets and XDP program loading.
-- `tcpdump` / `ethtool` / `iproute2`: packet inspection, NIC and interface configuration.
-- `numactl`: CPU and memory pinning.
-
-Flame graphs:
-
-```bash
-git clone https://github.com/brendangregg/FlameGraph.git ~/FlameGraph
-```
-
-### 2. Default compiler
-
-```bash
-sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-14 100 \
-  --slave /usr/bin/g++ g++ /usr/bin/g++-14
-gcc --version
-```
-
-### 3. Allow perf for a non-root user
-
-```bash
-echo 'kernel.perf_event_paranoid = 1' | sudo tee /etc/sysctl.d/99-perf.conf
-echo 'kernel.kptr_restrict = 0'       | sudo tee -a /etc/sysctl.d/99-perf.conf
-sudo sysctl --system
-```
-
-### 4. CPU isolation
-
-Keep cores 0–1 for the OS and isolate the rest for the hot threads. Change the core list
-to match your vCPU count. Edit `/etc/default/grub`:
-
-```
-GRUB_CMDLINE_LINUX_DEFAULT="quiet splash isolcpus=2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1"
-```
-
-```bash
-sudo update-grub
-sudo reboot
-cat /sys/devices/system/cpu/isolated   # should print 2-3
-```
-
-### 5. CPU frequency and C-states
-
-```bash
-sudo cpupower frequency-set -g performance
-sudo cpupower idle-set -D 0
-```
-
-Inside a VM these may be unavailable, because the host controls frequency and power
-states. Write down whichever applies.
-
-### 6. Huge pages (for AF_XDP UMEM)
-
-```bash
-echo 'vm.nr_hugepages = 512' | sudo tee /etc/sysctl.d/99-hugepages.conf
-sudo sysctl --system
-grep Huge /proc/meminfo
-```
-
-### 7. Socket buffer limits
-
-```bash
-cat <<'EOF' | sudo tee /etc/sysctl.d/99-net.conf
-net.core.rmem_max = 268435456
-net.core.rmem_default = 16777216
-net.core.netdev_max_backlog = 250000
-EOF
-sudo sysctl --system
-```
-
-### 8. veth pair for simulator ↔ receiver
-
-```bash
-sudo ip link add veth0 type veth peer name veth1
-sudo ip addr add 10.10.0.1/24 dev veth0
-sudo ip addr add 10.10.0.2/24 dev veth1
-sudo ip link set veth0 up
-sudo ip link set veth1 up
-sudo ip link set veth0 multicast on
-sudo ip link set veth1 multicast on
-sudo ip route add 239.0.0.0/8 dev veth0
-```
-
-These settings do not persist across reboots. Re-run them, or make them permanent with
-netplan or systemd-networkd.
-
-### 9. Verify the clock source
-
-```bash
-# x86_64: invariant TSC is required
-grep -o -w 'constant_tsc\|nonstop_tsc' /proc/cpuinfo | sort -u
-
-# all architectures
-cat /sys/devices/system/clocksource/clocksource0/current_clocksource
-```
-
-On x86_64 the timestamp source is the invariant TSC (`rdtsc`). On arm64 it is the generic
-timer counter (`CNTVCT_EL0`). Both are calibrated to nanoseconds at startup.
-
-## Data
-
-Sample NASDAQ TotalView-ITCH 5.0 files are available from NASDAQ's public
-[ITCH sample data](https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/). Data files are not
-committed to this repository.
-
-To download one day into `data/`:
-
-```bash
-scripts/fetch_itch.sh               # default day: 12302019
-scripts/fetch_itch.sh --list        # list available days
-```
-
-## Build
-
-```bash
-cmake --preset release            # or: debug, relwithdebinfo, asan, tsan
-cmake --build --preset release
-```
-
-On Linux with `libxdp-dev`, `libbpf-dev` and `clang` installed, CMake prints
-`AF_XDP support: ON` and also builds the XDP program `feed_filter.bpf.o`. Everything else
-builds on any POSIX system (macOS included).
-
-## Tests
-
-```bash
-scripts/check.sh            # debug build + all unit tests
+cmake --preset release && cmake --build --preset release
+scripts/check.sh            # all unit tests (debug)
 scripts/check.sh asan       # AddressSanitizer + UndefinedBehaviorSanitizer
 scripts/check.sh tsan       # ThreadSanitizer
 ```
 
-About 240 GoogleTest cases cover the byte readers, ITCH parser, both books (typed tests,
-so each test runs on both), order pool, hash map, price levels, zero-allocation hot path,
-MoldUDP64 codec, packer, history, pacer, fault injector, sender, retransmission server,
-sequence gate state machine, SPSC ring (20 M-item two-thread stress) and sockets.
+## Run
+
+Get a day of NASDAQ sample data (not committed; ~8 GB unpacked):
+
+```bash
+scripts/fetch_itch.sh               # 12302019 into data/
+```
+
+File-based tools:
+
+```bash
+B=build-release
+$B/feed_handler/itch_count   data/12302019.NASDAQ_ITCH50     # count and validate messages
+$B/feed_handler/book_compare data/12302019.NASDAQ_ITCH50     # fast book vs reference book
+$B/feed_handler/itch_replay  data/12302019.NASDAQ_ITCH50     # throughput and latency
+```
+
+Over the network (Linux):
+
+```bash
+scripts/net_up.sh                                            # namespace + veth pair
+
+$B/feed_handler/feed_handler --path busypoll --core 2        # receiver
+sudo $B/feed_handler/feed_handler --path xdp --iface veth1   # or AF_XDP
+
+sudo ip netns exec exch $B/simulator/exch_sim --file data/12302019.NASDAQ_ITCH50 \
+    --mode window --window-start 09:30:00 --window-end 09:31:00 --core 4
+```
+
+Verification and benchmarks:
+
+```bash
+scripts/sim_integration.sh                                   # simulator checks
+scripts/fault_suite.sh data/12302019.NASDAQ_ITCH50 blocking recvmmsg busypoll xdp
+scripts/run_bench.sh   data/12302019.NASDAQ_ITCH50 blocking recvmmsg busypoll kbusypoll xdp
+python3 scripts/plot_latency.py results/<host>/<timestamp>   # table and charts
+```
+
+Machine tuning (core isolation, huge pages, socket buffers, perf access):
+[docs/01.phase1.md](docs/01.phase1.md).
 
 ## Programs
 
 | Program | What it does |
 |---------|--------------|
-| `feed_handler/itch_count` | Count messages per type and validate framing |
-| `feed_handler/book_compare` | Fast book vs reference book, compared after every update |
-| `feed_handler/itch_replay` | File → parser → book; throughput, latency, snapshots |
-| `simulator/exch_sim` | Exchange simulator: MoldUDP64 multicast, pacing, faults, retransmission |
-| `simulator/mold_dump` | Debug receiver: gaps, duplicates, retransmission requests |
-| `feed_handler/feed_handler` | The network feed handler (`--path blocking\|recvmmsg\|busypoll\|kbusypoll\|xdp`, `--threads 1\|2`) |
-| `feed_handler/wire_latency` | Joins simulator send times with book-done times: wire-to-book latency |
-| `feed_handler/timer_bench`, `spsc_pingpong` | Micro-benchmarks: timer cost, cross-core handoff |
-
-## Run
-
-File-based (any OS):
-
-```bash
-B=build-release
-$B/feed_handler/itch_count   data/12302019.NASDAQ_ITCH50
-$B/feed_handler/book_compare data/12302019.NASDAQ_ITCH50
-$B/feed_handler/itch_replay  data/12302019.NASDAQ_ITCH50 --sample-every 10
-```
-
-Network (Linux, after `scripts/net_up.sh`):
-
-```bash
-# receiver
-$B/feed_handler/feed_handler --path busypoll --core 2
-
-# exchange, in its own namespace: the 09:30 market open at real speed
-sudo ip netns exec exch $B/simulator/exch_sim --file data/12302019.NASDAQ_ITCH50 \
-    --mode window --window-start 09:30:00 --window-end 09:32:00 --core 1
-```
-
-Single machine without namespaces (e.g. macOS), over loopback:
-
-```bash
-$B/feed_handler/feed_handler --iface-addr 127.0.0.1 --retrans-addr 127.0.0.1
-$B/simulator/exch_sim --file data/12302019.NASDAQ_ITCH50 --iface-addr 127.0.0.1 \
-    --multicast-loop on --mode scaled --speed 2000 --batch-window-ns 1000000
-```
-
-Verification and benchmarks (Linux):
-
-```bash
-scripts/sim_integration.sh                     # simulator: clean, faults, retransmission, timed
-scripts/fault_suite.sh data/12302019.NASDAQ_ITCH50 blocking recvmmsg busypoll xdp
-scripts/run_bench.sh   data/12302019.NASDAQ_ITCH50 blocking recvmmsg busypoll kbusypoll xdp
-python3 scripts/plot_latency.py results/<host>/<timestamp>
-```
-
-## Results
-
-Wire-to-book latency at the 09:30 market open, real speed, on the Linux dev VM (arm64,
-generic XDP on veth). The full table, charts and caveats are in
-[docs/05.results-dev-vm.md](docs/05.results-dev-vm.md).
-
-| Receive path (1 thread) | p50 | p99.9 |
-|-------------------------|-----|-------|
-| **AF_XDP** | **3.8 µs** | **6.8 ms** |
-| Busy-poll socket | 4.7 µs | 21.5 ms |
-| `recvmmsg` | 995 µs | 17.1 ms |
-| Blocking `recvmsg` | 1,035 µs | 19.0 ms |
-| `SO_BUSY_POLL` | 1,129 µs | 21.7 ms |
-
-Never sleeping gives about 200× at the median; AF_XDP adds about 20% on top and has the
-tightest tail. The ms-level tails come from the simulator sending in bursts on the VM, not
-from the feed handler. Bare-metal numbers are still to come.
-
-Correctness:
-
-| Check | Result |
-|-------|--------|
-| Full day parsed (268,744,780 messages) | 0 bad lengths, 0 unknown types |
-| Fast book vs reference book | identical after all 263,241,937 book updates |
-| Hot path heap allocations | 0 |
-| Fault suite (Linux): 4 paths × 2 thread models × 7 fault modes | **56/56** books identical to the file replay |
-| File replay, parse + book (Mac) | ~5.5 M msgs/s, p50 125 ns |
-| SPSC ring handoff (Mac) | ~60 ns one way, 92 M items/s |
+| `feed_handler` | Network feed handler: `--path blocking\|recvmmsg\|busypoll\|kbusypoll\|xdp`, `--threads 1\|2` |
+| `exch_sim` | Exchange simulator: multicast replay, pacing, faults, retransmission server |
+| `mold_dump` | Debug receiver: gaps, duplicates, retransmission requests |
+| `itch_count` | Count messages per type and validate framing |
+| `book_compare` | Fast book vs reference book after every update |
+| `itch_replay` | File → parser → book: throughput, latency, snapshots |
+| `wire_latency` | Joins send times with book-update times: wire-to-book latency |
+| `timer_bench`, `spsc_pingpong` | Timer cost; cross-core handoff latency |
 
 ## Repository layout
 
 ```
-libs/common      byte order, ITCH file reader, clock/arch, latency recorder, CPU utils, UDP socket, SPSC ring
+libs/common      byte order, ITCH file reader, clock, latency recorder, CPU utils, UDP socket, SPSC ring
 libs/moldudp     MoldUDP64 codec, packet builder, retransmission request
 simulator/       packer, history, pacer, fault injector, sender, retransmission server, exch_sim, mold_dump
 feed_handler/    itch/ parser · book/ reference + fast book · recovery/ sequence gate ·
                  recv/ socket + AF_XDP sources · pipeline/ · bpf/ XDP program · apps/ · bench/ · tests/
-scripts/         build/test, network setup, integration, fault suite, benchmarks, plotting
-docs/            design, phase write-ups, decisions, optimisation log
+scripts/         build and test, network setup, integration, fault suite, benchmarks, plotting
+results/         benchmark summaries and charts
+docs/            design, write-ups, decisions, optimisation log
 ```
 
 ## License
