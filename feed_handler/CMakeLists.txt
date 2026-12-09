@@ -39,6 +39,10 @@ add_executable(book_compare apps/book_compare.cpp)
 target_link_libraries(book_compare PRIVATE book)
 set_warnings(book_compare)
 
+add_executable(feed_handler apps/feed_handler.cpp)
+target_link_libraries(feed_handler PRIVATE pipeline)
+set_warnings(feed_handler)
+
 add_executable(itch_replay apps/itch_replay.cpp)
 target_link_libraries(itch_replay PRIVATE book)
 set_warnings(itch_replay)
