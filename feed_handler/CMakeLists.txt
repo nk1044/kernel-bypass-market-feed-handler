@@ -21,6 +21,15 @@ target_include_directories(recv PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(recv PUBLIC common moldudp)
 set_warnings(recv)
 
+# Pipeline pieces shared by the feed_handler program
+add_library(pipeline
+    src/pipeline/feed_config.cpp
+    src/pipeline/retrans_client.cpp
+)
+target_include_directories(pipeline PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(pipeline PUBLIC book recv)
+set_warnings(pipeline)
+
 # Programs
 add_executable(itch_count apps/itch_count.cpp)
 target_link_libraries(itch_count PRIVATE itch)
