@@ -44,6 +44,7 @@ add_executable(libs_tests
     tests/test_packet_builder.cpp
     tests/test_request.cpp
     tests/test_udp_socket.cpp
+    tests/test_spsc_ring.cpp
 )
 
 target_link_libraries(libs_tests PRIVATE moldudp GTest::gtest_main)  # moldudp brings common
