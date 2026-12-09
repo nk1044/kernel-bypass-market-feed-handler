@@ -141,8 +141,9 @@ ReceiveStats receiveLoop(Source& source, recovery::SequenceGate<Sink>& gate, Sin
                 continue;
             }
 
-            // T1 -> T2: kernel receive -> user space (socket paths only)
-            if (p.kernel_ns != 0) {
+            // T1 -> T2: kernel receive -> user space (socket paths only),
+            // skipped during the warm-up like the other measurements
+            if (p.kernel_ns != 0 && view.sequence > config.warmup) {
                 kernel_latency.record(realtimeNs() - p.kernel_ns);
             }
 
