@@ -39,6 +39,10 @@ add_executable(timer_bench bench/timer_bench.cpp)
 target_link_libraries(timer_bench PRIVATE common)
 set_warnings(timer_bench)
 
+add_executable(spsc_pingpong bench/spsc_pingpong.cpp)
+target_link_libraries(spsc_pingpong PRIVATE common)
+set_warnings(spsc_pingpong)
+
 # Unit tests
 add_executable(feed_handler_tests
     tests/test_itch_parser.cpp
