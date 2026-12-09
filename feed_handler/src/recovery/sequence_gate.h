@@ -130,7 +130,8 @@ public:
             return;
         }
 
-        sendRequest(outstanding_first_, outstanding_count_, now_ns);
+        // Ask again, from where we are now (part of the reply may have arrived).
+        sendRequest(expected_, missingCount(), now_ns);
     }
 
     GateState state() const { return state_; }
@@ -270,15 +271,23 @@ private:
         }
         state_ = GateState::Recovering;
 
-        // Already asked for this exact hole: wait for the reply or the timer.
-        if (outstanding_ && outstanding_first_ == expected_) {
+        // A request is still in flight and covers the next missing message:
+        // wait for the rest of its reply (or the timer). Without this check,
+        // every reply packet would trigger a new, overlapping request.
+        if (outstanding_ && expected_ >= outstanding_first_ &&
+            expected_ < outstanding_first_ + outstanding_count_) {
             return;
         }
 
-        uint64_t missing = end - expected_;
-        auto count = static_cast<uint16_t>(missing < config_.max_request ? missing : config_.max_request);
         retries_ = 0;
-        sendRequest(expected_, count, now_ns);
+        sendRequest(expected_, missingCount(), now_ns);
+    }
+
+    // How many messages to ask for: the whole hole, capped at max_request.
+    uint16_t missingCount() const {
+        uint64_t end = gapEnd();
+        uint64_t missing = end > expected_ ? end - expected_ : 1;
+        return static_cast<uint16_t>(missing < config_.max_request ? missing : config_.max_request);
     }
 
     void sendRequest(uint64_t first, uint16_t count, uint64_t now_ns) {

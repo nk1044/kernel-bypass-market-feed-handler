@@ -321,3 +321,32 @@ TEST_F(SequenceGateTest, EveryMessageExactlyOnceUnderShuffledInput) {
     EXPECT_EQ(sink.delivered, range(1, 600));
     EXPECT_EQ(gate->state(), GateState::InSync);
 }
+
+TEST_F(SequenceGateTest, ReplyArrivingInPiecesDoesNotTriggerNewRequests) {
+    feed(dataPacket(1, 1));
+    feed(dataPacket(62, 1));  // 2..61 missing: one request for 60 messages
+    ASSERT_EQ(sink.requests.size(), 1u);
+    EXPECT_EQ(sink.requests[0], (std::pair<uint64_t, uint16_t>{2, 60}));
+
+    // The server answers in three packets; none of them may cause a new request.
+    feed(dataPacket(2, 20));
+    feed(dataPacket(22, 20));
+    EXPECT_EQ(sink.requests.size(), 1u);
+
+    feed(dataPacket(42, 20));
+    EXPECT_EQ(sink.requests.size(), 1u);
+    EXPECT_EQ(sink.delivered, range(1, 62));
+    EXPECT_EQ(gate->state(), GateState::InSync);
+}
+
+TEST_F(SequenceGateTest, TimeoutAfterPartialReplyAsksOnlyForTheRest) {
+    feed(dataPacket(1, 1));
+    feed(dataPacket(62, 1));
+    feed(dataPacket(2, 20));  // only the first reply packet arrives
+
+    now += 11 * MS;
+    gate->onTimer(now);
+
+    ASSERT_EQ(sink.requests.size(), 2u);
+    EXPECT_EQ(sink.requests[1], (std::pair<uint64_t, uint16_t>{22, 40}));
+}
