@@ -3,6 +3,7 @@
 add_library(sim
     src/packer.cpp
     src/history.cpp
+    src/fault_injector.cpp
 )
 target_include_directories(sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(sim PUBLIC moldudp)
@@ -12,6 +13,7 @@ set_warnings(sim)
 add_executable(sim_tests
     tests/test_packer.cpp
     tests/test_history.cpp
+    tests/test_fault_injector.cpp
 )
 target_include_directories(sim_tests PRIVATE tests)
 target_link_libraries(sim_tests PRIVATE sim GTest::gtest_main)
