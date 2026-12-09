@@ -7,6 +7,7 @@ add_library(sim
     src/pacer.cpp
     src/sender.cpp
     src/retrans_server.cpp
+    src/sim_config.cpp
 )
 target_include_directories(sim PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(sim PUBLIC moldudp)
@@ -20,6 +21,7 @@ add_executable(sim_tests
     tests/test_pacer.cpp
     tests/test_sender.cpp
     tests/test_retrans_server.cpp
+    tests/test_sim_config.cpp
 )
 target_include_directories(sim_tests PRIVATE tests)
 target_link_libraries(sim_tests PRIVATE sim GTest::gtest_main)
