@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "book/fast_book.h"
 #include "book/reference_book.h"
 #include "itch/itch_parser.h"
 #include "itch_builder.h"
@@ -30,7 +31,7 @@ protected:
     }
 };
 
-using BookTypes = ::testing::Types<ReferenceBook>;
+using BookTypes = ::testing::Types<ReferenceBook, FastBook>;
 TYPED_TEST_SUITE(BookTest, BookTypes);
 
 constexpr uint16_t AAPL = 13;
@@ -231,4 +232,36 @@ TYPED_TEST(BookTest, ManyOrdersAddedAndRemoved) {
     EXPECT_EQ(this->book.liveOrders(), 0u);
     EXPECT_EQ(this->book.levelCount(AAPL, Side::Buy), 0u);
     EXPECT_EQ(this->book.levelCount(AAPL, Side::Sell), 0u);
+}
+
+// ---------------------------------------------------------------------------
+// Fast-book-only behaviour
+// ---------------------------------------------------------------------------
+
+TEST(FastBookTest, CountsAddsWhenPoolIsFull) {
+    FastBook book(2);
+    auto a = t::addOrder(AAPL, 1, 'B', 1, 100);
+    auto b = t::addOrder(AAPL, 2, 'B', 1, 100);
+    auto c = t::addOrder(AAPL, 3, 'B', 1, 100);
+
+    itch::parseMessage(a.data(), static_cast<uint16_t>(a.size()), book);
+    itch::parseMessage(b.data(), static_cast<uint16_t>(b.size()), book);
+    itch::parseMessage(c.data(), static_cast<uint16_t>(c.size()), book);
+
+    EXPECT_EQ(book.liveOrders(), 2u);
+    EXPECT_EQ(book.poolFull(), 1u);
+    EXPECT_EQ(book.bestBid(AAPL), (Level{100, 2}));
+}
+
+TEST(FastBookTest, StockDirectoryReservesLevels) {
+    FastBook book;
+    auto dir = t::stockDirectory(AAPL, "AAPL");
+    itch::parseMessage(dir.data(), static_cast<uint16_t>(dir.size()), book);
+
+    for (uint32_t i = 0; i < FastBook::LEVELS_RESERVED_PER_SIDE; ++i) {
+        auto add = t::addOrder(AAPL, i + 1, 'B', 1, 1000 + i);
+        itch::parseMessage(add.data(), static_cast<uint16_t>(add.size()), book);
+    }
+
+    EXPECT_EQ(book.levelGrowths(), 0u);
 }
