@@ -13,6 +13,14 @@ target_include_directories(book PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(book PUBLIC itch)
 set_warnings(book)
 
+# Receive paths (PacketSource implementations)
+add_library(recv
+    src/recv/socket_source.cpp
+)
+target_include_directories(recv PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(recv PUBLIC common moldudp)
+set_warnings(recv)
+
 # Programs
 add_executable(itch_count apps/itch_count.cpp)
 target_link_libraries(itch_count PRIVATE itch)
@@ -38,9 +46,10 @@ add_executable(feed_handler_tests
     tests/test_order_pool.cpp
     tests/test_order_map.cpp
     tests/test_price_levels.cpp
+    tests/test_socket_source.cpp
 )
 target_include_directories(feed_handler_tests PRIVATE tests)
-target_link_libraries(feed_handler_tests PRIVATE book GTest::gtest_main)
+target_link_libraries(feed_handler_tests PRIVATE book recv GTest::gtest_main)
 target_compile_options(feed_handler_tests PRIVATE -Wall -Wextra -Wpedantic)
 gtest_discover_tests(feed_handler_tests)
 
