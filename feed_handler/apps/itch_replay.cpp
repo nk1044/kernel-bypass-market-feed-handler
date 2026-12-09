@@ -149,11 +149,8 @@ int main(int argc, char* argv[]) {
         double seconds = static_cast<double>(monotonicNs() - start_ns) / 1e9;
 
         if (!opt.csv.empty()) {
-            // Convert to ns in place by writing a second recorder would cost
-            // memory; instead write ticks and the tick rate in the header line.
-            if (recorder.writeCsv(opt.csv)) {
-                cout << "latency samples (ticks) -> " << opt.csv
-                     << "  [1 tick = " << 1e9 / counterTicksPerSecond() << " ns]\n";
+            if (recorder.writeCsv(opt.csv, ticksToNs)) {
+                cout << "latency samples (ns) -> " << opt.csv << '\n';
             }
         }
 

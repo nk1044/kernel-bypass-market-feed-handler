@@ -63,15 +63,15 @@ LatencyRecorder::Summary LatencyRecorder::summarize() {
     return s;
 }
 
-bool LatencyRecorder::writeCsv(const std::string& path) const {
+bool LatencyRecorder::writeCsv(const std::string& path, uint64_t (*ticks_to_ns)(uint64_t)) const {
     std::ofstream file(path);
     if (!file) {
         return false;
     }
 
-    file << "value\n";
+    file << (ticks_to_ns ? "ns\n" : "value\n");
     for (std::size_t i = 0; i < count_; ++i) {
-        file << samples_[i] << '\n';
+        file << (ticks_to_ns ? ticks_to_ns(samples_[i]) : samples_[i]) << '\n';
     }
 
     return static_cast<bool>(file);

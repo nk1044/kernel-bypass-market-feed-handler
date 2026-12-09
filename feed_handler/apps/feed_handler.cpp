@@ -93,14 +93,16 @@ int runWith(Source& source, const FeedConfig& config) {
          << "elapsed:          " << seconds << " s\n"
          << "throughput:       " << static_cast<double>(stage.messages()) / seconds / 1e6 << " M msgs/s\n";
 
+    // Write the raw samples first: summarize() sorts them in place.
+    if (!config.csv.empty()) {
+        stage.latency().writeCsv(config.csv, ticksToNs);
+    }
+
     LatencyRecorder::printSummary(cout, "rx->book", stage.latency().summarize(), ticksToNs);
     if (kernel_latency.count() > 0) {
         LatencyRecorder::printSummary(cout, "kernel->user", kernel_latency.summarize(), nullptr);
     }
 
-    if (!config.csv.empty()) {
-        stage.latency().writeCsv(config.csv);
-    }
     if (!config.e2e_file.empty() && stage.writeE2e(config.e2e_file)) {
         cout << "book-done times:  " << stage.e2eSamples() << " samples -> " << config.e2e_file << '\n';
     }

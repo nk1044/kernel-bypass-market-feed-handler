@@ -123,3 +123,18 @@ TEST(LatencyRecorderTest, PrintSummaryConvertsUnits) {
 
     EXPECT_NE(out.str().find("p50=20"), std::string::npos);
 }
+
+TEST(LatencyRecorderTest, WritesCsvConvertedToNs) {
+    LatencyRecorder recorder(10);
+    recorder.record(5);
+
+    auto path = std::filesystem::temp_directory_path() / "latency_recorder_ns.csv";
+    ASSERT_TRUE(recorder.writeCsv(path.string(), [](uint64_t t) { return t * 10; }));
+
+    std::ifstream file(path);
+    std::stringstream content;
+    content << file.rdbuf();
+    EXPECT_EQ(content.str(), "ns\n50\n");
+
+    std::filesystem::remove(path);
+}

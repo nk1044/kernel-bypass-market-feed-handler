@@ -58,7 +58,8 @@ public:
 
     // Writes "value" per line, in the order the samples were recorded.
     // Call before summarize() if you want the original order.
-    bool writeCsv(const std::string& path) const;
+    // ticks_to_ns converts each value first (nullptr = write as recorded).
+    bool writeCsv(const std::string& path, uint64_t (*ticks_to_ns)(uint64_t) = nullptr) const;
 
     // One-line, human-readable summary. ticks_to_ns converts each value
     // before printing (pass nullptr if values are already in ns).
