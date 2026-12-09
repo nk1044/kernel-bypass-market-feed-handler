@@ -28,6 +28,7 @@ FetchContent_MakeAvailable(googletest)
 include(GoogleTest)
 
 add_subdirectory(libs)
+add_subdirectory(feed_handler)
 
 add_executable(market_feed_handler simulator/main.cpp)
 target_link_libraries(market_feed_handler PRIVATE common)
