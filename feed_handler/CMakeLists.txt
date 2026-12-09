@@ -1,6 +1,20 @@
 # Feed handler: everything specific to the receiver. Depends on libs/ only.
 
+# ITCH parser (header only).
+add_library(itch INTERFACE)
+target_include_directories(itch INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(itch INTERFACE common)
+
 # Micro-benchmarks
 add_executable(timer_bench bench/timer_bench.cpp)
 target_link_libraries(timer_bench PRIVATE common)
 set_warnings(timer_bench)
+
+# Unit tests
+add_executable(feed_handler_tests
+    tests/test_itch_parser.cpp
+)
+target_include_directories(feed_handler_tests PRIVATE tests)
+target_link_libraries(feed_handler_tests PRIVATE itch GTest::gtest_main)
+target_compile_options(feed_handler_tests PRIVATE -Wall -Wextra -Wpedantic)
+gtest_discover_tests(feed_handler_tests)
