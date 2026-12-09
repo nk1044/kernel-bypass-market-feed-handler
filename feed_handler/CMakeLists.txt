@@ -43,3 +43,10 @@ target_include_directories(feed_handler_tests PRIVATE tests)
 target_link_libraries(feed_handler_tests PRIVATE book GTest::gtest_main)
 target_compile_options(feed_handler_tests PRIVATE -Wall -Wextra -Wpedantic)
 gtest_discover_tests(feed_handler_tests)
+
+# Zero-allocation test: replaces global operator new, so it gets its own binary.
+add_executable(alloc_tests tests/test_no_alloc.cpp)
+target_include_directories(alloc_tests PRIVATE tests)
+target_link_libraries(alloc_tests PRIVATE book GTest::gtest_main)
+target_compile_options(alloc_tests PRIVATE -Wall -Wextra -Wpedantic)
+gtest_discover_tests(alloc_tests)
