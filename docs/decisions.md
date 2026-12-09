@@ -56,3 +56,49 @@ counter costs a few ns, compared with ~15–50 ns for `clock_gettime`.
 **Latency recorder: preallocated array, sort afterwards.**
 `record()` is one store and one increment. Percentiles use the nearest-rank method.
 `sample_every` caps memory on full-day runs.
+
+## Simulator
+
+**Packet history: checkpoint every 64th message.**
+Options: one entry per packet (design doc), one per message, sparse checkpoints.
+Chosen: checkpoints. Sequence N is always the Nth file message, so an offset every 64
+messages finds any message in at most 63 steps. It needs ~35 MB for a full day, does not
+depend on how packets are packed, and is preallocated, so the retransmission thread can
+read it while the main thread writes (release/acquire on the highest published sequence).
+
+**PRNG: xorshift64*, four draws per data packet.**
+Fast, and a fixed number of draws keeps runs with the same seed identical.
+
+**Send times: monotonic ns per data packet, binary file.**
+Same clock as the feed handler's book-done samples, so `wire_latency` can subtract them
+directly. Both programs must run on the same machine.
+
+## Feed handler
+
+**One pipeline, templated on a `PacketSource` concept.**
+Every receive path implements `poll()` + `release()`. The decode/gate/parse/book code is
+shared, so a comparison between paths measures only the receive path.
+
+**Sequence gate copies buffered packets.**
+Required for AF_XDP: holding UMEM frames would starve the Fill ring. The copy only happens
+when there is a gap, never on the fast path.
+
+**Retransmission socket polled only while recovering.**
+Replies can only arrive after a request. Checking that socket on every loop pass would add
+a system call to the fast path.
+
+**Give up = skip and mark stale.**
+When retries run out or the reorder buffer is full, the gate skips the hole, marks the
+books STALE (reported at the end, and with any snapshot) and keeps going. A production
+system would also resynchronise from a snapshot feed. That is out of scope here.
+
+**Model B ring carries message copies (≤ 50 bytes each), not packet pointers.**
+It is simple, safe with AF_XDP frame recycling, and one item is about one cache line.
+
+**Namespace `rx`, not `recv`.**
+`recv` clashes with the POSIX `recv()` function.
+
+**AF_XDP: load our own program, inhibit libxdp's default one.**
+Our program matches only the feed's group and port and passes everything else to the
+kernel. That includes the unicast retransmission replies, which the normal UDP socket
+receives.
