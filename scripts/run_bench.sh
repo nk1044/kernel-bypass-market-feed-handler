@@ -17,6 +17,8 @@
 #   RUNS=5  SPEED=1  WINDOW_START=09:30:00  WINDOW_END=09:32:00
 #   CORE=2  BOOK_CORE=3  SIM_CORE=1  RETRANS_CORE=0  THREADS="1 2"
 #   XDP_IFACE=veth1  XDP_MODE=skb  BUILD=build-release
+#   SIM_SPIN_US=1000000  simulator spins (never sleeps) when closer than this to a send;
+#                    in a VM, sleeping vCPUs wake late, which makes the feed bursty
 #   WARMUP=6696720   messages not measured: everything before the window
 #                    (6,696,720 = first 09:30:00 message of 12302019.NASDAQ_ITCH50)
 
@@ -41,6 +43,7 @@ XDP_IFACE="${XDP_IFACE:-veth1}"
 XDP_MODE="${XDP_MODE:-skb}"
 BUILD="${BUILD:-build-release}"
 WARMUP="${WARMUP:-6696720}"
+SIM_SPIN_US="${SIM_SPIN_US:-1000000}"
 
 SIM="$BUILD/simulator/exch_sim"
 FH="$BUILD/feed_handler/feed_handler"
@@ -102,6 +105,7 @@ for path in "${PATHS[@]}"; do
             sudo ip netns exec exch "$SIM" --file "$FILE" --mode window \
                 --window-start "$WINDOW_START" --window-end "$WINDOW_END" --speed "$SPEED" \
                 --core "$SIM_CORE" --retrans-core "$RETRANS_CORE" --linger-s 3 \
+                --spin-threshold-us "$SIM_SPIN_US" \
                 --out "$dir/sim" > "$dir/sim.txt" 2>&1
             wait "$fh_pid"
 
