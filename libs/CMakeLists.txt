@@ -27,6 +27,7 @@ set_source_files_properties(common/cpu_utils.cpp PROPERTIES
 add_library(moldudp
     moldudp/moldudp64.cpp
     moldudp/packet_builder.cpp
+    moldudp/request.cpp
 )
 target_include_directories(moldudp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(moldudp PUBLIC common)
@@ -40,6 +41,7 @@ add_executable(libs_tests
     tests/test_clock.cpp
     tests/test_latency_recorder.cpp
     tests/test_packet_builder.cpp
+    tests/test_request.cpp
 )
 
 target_link_libraries(libs_tests PRIVATE moldudp GTest::gtest_main)  # moldudp brings common
