@@ -29,6 +29,7 @@ add_executable(feed_handler_tests
     tests/test_book.cpp
     tests/test_order_pool.cpp
     tests/test_order_map.cpp
+    tests/test_price_levels.cpp
 )
 target_include_directories(feed_handler_tests PRIVATE tests)
 target_link_libraries(feed_handler_tests PRIVATE book GTest::gtest_main)
