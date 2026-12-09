@@ -31,8 +31,8 @@ compared fairly:
 | 4 | Baseline receiver with standard sockets | Done | [04](docs/04.network-feed-handler.md) |
 | 5 | Gap detection and recovery | Done, books identical under faults | [04](docs/04.network-feed-handler.md) |
 | 6 | Busy polling and threading model | Done | [04](docs/04.network-feed-handler.md) |
-| 7 | AF_XDP kernel bypass | Code done; needs Linux build and run | [04](docs/04.network-feed-handler.md) |
-| 8 | Measurement, profiling and results | Scripts done; final numbers pending | `scripts/run_bench.sh` |
+| 7 | AF_XDP kernel bypass | Done, verified on Linux (generic mode) | [04](docs/04.network-feed-handler.md) |
+| 8 | Measurement, profiling and results | Dev-VM results done; bare-metal pending | [05](docs/05.results-dev-vm.md) |
 
 Design: [docs/00.project-design.md](docs/00.project-design.md) ·
 decisions: [docs/decisions.md](docs/decisions.md) ·
@@ -262,19 +262,34 @@ scripts/run_bench.sh   data/12302019.NASDAQ_ITCH50 blocking recvmmsg busypoll kb
 python3 scripts/plot_latency.py results/<host>/<timestamp>
 ```
 
-## Results so far (development Mac, for relative comparison only)
+## Results
+
+Wire-to-book latency at the 09:30 market open, real speed, on the Linux dev VM (arm64,
+generic XDP on veth). The full table, charts and caveats are in
+[docs/05.results-dev-vm.md](docs/05.results-dev-vm.md).
+
+| Receive path (1 thread) | p50 | p99.9 |
+|-------------------------|-----|-------|
+| **AF_XDP** | **3.8 µs** | **6.8 ms** |
+| Busy-poll socket | 4.7 µs | 21.5 ms |
+| `recvmmsg` | 995 µs | 17.1 ms |
+| Blocking `recvmsg` | 1,035 µs | 19.0 ms |
+| `SO_BUSY_POLL` | 1,129 µs | 21.7 ms |
+
+Never sleeping gives about 200× at the median; AF_XDP adds about 20% on top and has the
+tightest tail. The ms-level tails come from the simulator sending in bursts on the VM, not
+from the feed handler. Bare-metal numbers are still to come.
+
+Correctness:
 
 | Check | Result |
 |-------|--------|
 | Full day parsed (268,744,780 messages) | 0 bad lengths, 0 unknown types |
 | Fast book vs reference book | identical after all 263,241,937 book updates |
 | Hot path heap allocations | 0 |
-| File replay, parse + book | ~5.5 M msgs/s, p50 125 ns, p99 ~500 ns |
-| Simulator, full day, max mode | 10.1 M msgs/s |
-| Network book under 1% drop + burst + reorder + duplicate | identical to the file-built book, 0 stale |
-| SPSC ring handoff | ~60 ns one way, 92 M items/s |
-
-Headline numbers come from the Linux bench machine (`scripts/run_bench.sh`).
+| Fault suite (Linux): 4 paths × 2 thread models × 7 fault modes | **56/56** books identical to the file replay |
+| File replay, parse + book (Mac) | ~5.5 M msgs/s, p50 125 ns |
+| SPSC ring handoff (Mac) | ~60 ns one way, 92 M items/s |
 
 ## Repository layout
 
