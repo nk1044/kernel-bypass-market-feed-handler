@@ -28,4 +28,5 @@ FetchContent_MakeAvailable(googletest)
 include(GoogleTest)
 
 add_subdirectory(libs)
+add_subdirectory(simulator)
 add_subdirectory(feed_handler)
