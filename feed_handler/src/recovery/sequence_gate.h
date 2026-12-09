@@ -39,9 +39,14 @@ namespace recovery {
 
 enum class GateState { InSync, Recovering };
 
+// The reorder buffer must hold every packet that arrives while we wait for
+// a retransmission, INCLUDING retries: buffer_slots > packet rate x timeout x
+// (max_retries + 1). At ~150k packets/s, 5 ms x 6 tries = ~4,500 packets, so
+// 16,384 slots (~24 MB) leave room. A retransmission round trip on a LAN takes
+// well under 1 ms, so 5 ms is already patient.
 struct GateConfig {
-    std::size_t buffer_slots = 4096;            // packets the reorder buffer can hold
-    uint64_t request_timeout_ns = 20'000'000;   // 20 ms
+    std::size_t buffer_slots = 16384;           // packets the reorder buffer can hold
+    uint64_t request_timeout_ns = 5'000'000;    // 5 ms
     int max_retries = 5;
     uint16_t max_request = 1000;                // messages per request
 };
