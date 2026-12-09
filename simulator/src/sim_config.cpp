@@ -164,6 +164,11 @@ bool parseSimConfig(const std::vector<std::string>& args, SimConfig& config, std
         } else if (option == "--window-end") {
             window_end = value;
             ok = parseTimeOfDay(value, config.pacer.window_end);
+        } else if (option == "--spin-threshold-us") {
+            ok = toU64(value, number);
+            config.pacer.spin_threshold_ns = number * 1000;
+        } else if (option == "--window-pause-ms") {
+            ok = toInt(value, config.window_pause_ms) && config.window_pause_ms >= 0;
         } else if (option == "--batch-window-ns") {
             ok = toU64(value, config.batch_window_ns);
         } else if (option == "--max-msgs-per-packet") {
@@ -248,6 +253,10 @@ void printSimUsage(std::ostream& out) {
            "  --speed X                  speed factor for scaled/window (1.0)\n"
            "  --window-start HH:MM:SS    window mode start (ITCH time)\n"
            "  --window-end HH:MM:SS      window mode end\n"
+           "  --spin-threshold-us N      timed modes: sleep until N us before a send, then spin (200);\n"
+           "                             large = always spin (precise, burns the core)\n"
+           "  --window-pause-ms N        window mode: pause after fast-forward so the receiver\n"
+           "                             drains its backlog before timing starts (3000)\n"
            "  --batch-window-ns N        timestamp spread allowed in one packet (0)\n"
            "  --max-msgs-per-packet N    extra packing limit\n"
            "  --limit-messages N         stop after N messages\n"

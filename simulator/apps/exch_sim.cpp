@@ -177,6 +177,7 @@ int main(int argc, char* argv[]) {
         uint64_t start_ns = monotonicNs();
         bool started = false;
         bool send_failed = false;
+        bool window_paused = false;
         // One past the last message actually sent. Usually the packer's next
         // sequence, but in window mode the packet that crosses the window end
         // has already been packed and is NOT sent.
@@ -191,6 +192,19 @@ int main(int argc, char* argv[]) {
             }
 
             history.publish(info.first_sequence + info.count - 1);
+
+            // Window mode: the fast-forward has just ended. Pause so the
+            // receiver can work through that burst before the timed part
+            // starts; otherwise the window's first packets queue behind it.
+            if (config.pacer.mode == PaceMode::Window && !window_paused &&
+                info.first_timestamp >= config.pacer.window_start) {
+                flushSends();
+                cout << "fast-forward done at sequence " << info.first_sequence
+                     << ", pausing " << config.window_pause_ms << " ms\n";
+                this_thread::sleep_for(chrono::milliseconds(config.window_pause_ms));
+                window_paused = true;
+                last_send_ns = monotonicNs();
+            }
 
             if (pacer.isTimed()) {
                 if (!started) {

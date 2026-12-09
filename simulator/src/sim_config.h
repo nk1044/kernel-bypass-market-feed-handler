@@ -20,6 +20,7 @@ struct SimConfig {
 
     PacerConfig pacer;
     uint64_t batch_window_ns = 0;
+    int window_pause_ms = 3000;  // window mode: idle time between fast-forward and window
     uint16_t max_msgs_per_packet = 0;
     uint64_t limit_messages = UINT64_MAX;
 

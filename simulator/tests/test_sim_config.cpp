@@ -121,3 +121,21 @@ TEST(SimConfigTest, SessionFromFileName) {
     EXPECT_EQ(sessionFromFileName("01302019.NASDAQ_ITCH50"), "01302019");
     EXPECT_EQ(sessionFromFileName("/a/b/averyveryverylongname.bin"), "averyveryv");
 }
+
+TEST(SimConfigTest, ParsesWindowPause) {
+    SimConfig config;
+    std::string error;
+
+    EXPECT_EQ(config.window_pause_ms, 3000);
+    ASSERT_TRUE(parseSimConfig({"--file", "f", "--window-pause-ms", "500"}, config, error)) << error;
+    EXPECT_EQ(config.window_pause_ms, 500);
+    EXPECT_FALSE(parseSimConfig({"--file", "f", "--window-pause-ms", "-1"}, config, error));
+}
+
+TEST(SimConfigTest, ParsesSpinThreshold) {
+    SimConfig config;
+    std::string error;
+
+    ASSERT_TRUE(parseSimConfig({"--file", "f", "--spin-threshold-us", "1000000"}, config, error)) << error;
+    EXPECT_EQ(config.pacer.spin_threshold_ns, 1'000'000'000u);
+}
