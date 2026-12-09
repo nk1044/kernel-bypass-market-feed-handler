@@ -12,7 +12,8 @@
 #   e.g. scripts/fault_suite.sh data/12302019.NASDAQ_ITCH50 blocking recvmmsg busypoll
 #
 # Environment overrides: N (messages, default 5000000), SNAP (default 4000000),
-#   SPEED (scaled replay speed, default 2000), BUILD (default build-release)
+#   SPEED (scaled replay speed, default 2000), BUILD (default build-release),
+#   ONLY (run just one fault mode, e.g. ONLY=lossy-retrans)
 
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -56,6 +57,7 @@ for path in "${PATHS[@]}"; do
         for entry in "${FAULTS[@]}"; do
             name="${entry%%|*}"
             fault_args="${entry#*|}"
+            [[ -n "${ONLY:-}" && "$name" != "$ONLY" ]] && continue
             tag="${path}_t${threads}_${name}"
             extra=()
             [[ "$path" == "xdp" ]] && extra=(--iface veth1)
