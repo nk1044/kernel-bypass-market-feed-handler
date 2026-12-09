@@ -5,6 +5,14 @@ add_library(itch INTERFACE)
 target_include_directories(itch INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(itch INTERFACE common)
 
+# Order books: the reference book (ground truth) and the fast book.
+add_library(book
+    src/book/reference_book.cpp
+)
+target_include_directories(book PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(book PUBLIC itch)
+set_warnings(book)
+
 # Programs
 add_executable(itch_count apps/itch_count.cpp)
 target_link_libraries(itch_count PRIVATE itch)
@@ -18,8 +26,9 @@ set_warnings(timer_bench)
 # Unit tests
 add_executable(feed_handler_tests
     tests/test_itch_parser.cpp
+    tests/test_book.cpp
 )
 target_include_directories(feed_handler_tests PRIVATE tests)
-target_link_libraries(feed_handler_tests PRIVATE itch GTest::gtest_main)
+target_link_libraries(feed_handler_tests PRIVATE book GTest::gtest_main)
 target_compile_options(feed_handler_tests PRIVATE -Wall -Wextra -Wpedantic)
 gtest_discover_tests(feed_handler_tests)
