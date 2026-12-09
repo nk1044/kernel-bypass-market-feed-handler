@@ -32,6 +32,19 @@ struct XdpSource::Rings {
     xsk_ring_cons rx;
 };
 
+// libxdp renamed this flag (and the struct field it goes in) between
+// versions; the old name is still there through a union in newer versions.
+#if defined(XSK_LIBXDP_FLAGS__INHIBIT_PROG_LOAD)
+#define INHIBIT_PROG_LOAD XSK_LIBXDP_FLAGS__INHIBIT_PROG_LOAD
+#else
+#define INHIBIT_PROG_LOAD XSK_LIBBPF_FLAGS__INHIBIT_PROG_LOAD
+#endif
+
+// Older glibc headers don't define SOL_XDP.
+#ifndef SOL_XDP
+#define SOL_XDP 283
+#endif
+
 namespace {
 
 constexpr std::size_t ETH_HEADER = 14;
@@ -155,7 +168,7 @@ void XdpSource::createSocket() {
     socket_config.rx_size = XSK_RING_CONS__DEFAULT_NUM_DESCS;
     socket_config.tx_size = XSK_RING_PROD__DEFAULT_NUM_DESCS;
     // We load our own program, so libxdp must not load its default one.
-    socket_config.libxdp_flags = XSK_LIBXDP_FLAGS__INHIBIT_PROG_LOAD;
+    socket_config.libbpf_flags = INHIBIT_PROG_LOAD;
     socket_config.xdp_flags = config_.native_mode ? XDP_FLAGS_DRV_MODE : XDP_FLAGS_SKB_MODE;
     socket_config.bind_flags = static_cast<uint16_t>(
         (config_.zero_copy ? XDP_ZEROCOPY : XDP_COPY) | XDP_USE_NEED_WAKEUP);
