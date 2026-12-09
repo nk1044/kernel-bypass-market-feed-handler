@@ -4,6 +4,7 @@ add_library(common
     common/clock.cpp
     common/latency_recorder.cpp
     common/cpu_utils.cpp
+    common/udp_socket.cpp
 )
 target_include_directories(common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Threads REQUIRED)
@@ -42,6 +43,7 @@ add_executable(libs_tests
     tests/test_latency_recorder.cpp
     tests/test_packet_builder.cpp
     tests/test_request.cpp
+    tests/test_udp_socket.cpp
 )
 
 target_link_libraries(libs_tests PRIVATE moldudp GTest::gtest_main)  # moldudp brings common
