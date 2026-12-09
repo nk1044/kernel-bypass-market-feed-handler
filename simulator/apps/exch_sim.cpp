@@ -177,11 +177,16 @@ int main(int argc, char* argv[]) {
         uint64_t start_ns = monotonicNs();
         bool started = false;
         bool send_failed = false;
+        // One past the last message actually sent. Usually the packer's next
+        // sequence, but in window mode the packet that crosses the window end
+        // has already been packed and is NOT sent.
+        uint64_t end_sequence = 0;
         PacketInfo info;
 
         // --- main loop ---
         while (!g_stop && packer.next(builder, info)) {
             if (pacer.pastWindowEnd(info.first_timestamp)) {
+                end_sequence = info.first_sequence;
                 break;
             }
 
@@ -233,9 +238,14 @@ int main(int argc, char* argv[]) {
             cerr << "ERROR sending: " << sender.lastError() << '\n';
         }
 
+        if (end_sequence == 0) {
+            end_sequence = packer.nextSequence();
+        }
+        const uint64_t messages_sent = end_sequence - 1;
+
         // End of session, three times a few ms apart in case one is lost.
         for (int i = 0; i < 3; ++i) {
-            moldudp::buildEndOfSession(control, session, packer.nextSequence());
+            moldudp::buildEndOfSession(control, session, end_sequence);
             sender.send(control, moldudp::HEADER_SIZE);
             this_thread::sleep_for(chrono::milliseconds(5));
         }
@@ -257,8 +267,8 @@ int main(int argc, char* argv[]) {
 
         ostringstream summary;
         printSimConfig(summary, config);
-        summary << "\nmessages sent:   " << packer.messagesPacked() << '\n'
-                << "next sequence:   " << packer.nextSequence() << '\n'
+        summary << "\nmessages sent:   " << messages_sent << '\n'
+                << "next sequence:   " << end_sequence << '\n'
                 << "data packets:    " << counters.data_packets << '\n'
                 << "socket packets:  " << sender.packetsSent() << '\n'
                 << "bytes:           " << sender.bytesSent() << '\n'
@@ -274,7 +284,7 @@ int main(int argc, char* argv[]) {
                 << " messages resent in " << retrans.packetsSent() << " packets\n"
                 << "send times kept: " << send_times.size() << '\n'
                 << "elapsed:         " << seconds << " s\n"
-                << "rate:            " << static_cast<double>(packer.messagesPacked()) / seconds / 1e6
+                << "rate:            " << static_cast<double>(messages_sent) / seconds / 1e6
                 << " M msgs/s, " << static_cast<double>(sender.packetsSent()) / seconds / 1e6
                 << " M packets/s, " << static_cast<double>(sender.bytesSent()) / seconds / 1e6
                 << " MB/s\n";
