@@ -46,7 +46,7 @@ std::vector<uint8_t> buildMoldPacket(
         write_be16(packet.data() + offset,
                    static_cast<uint16_t>(msg.size()));
 
-        std::copy(msg.begin(), msg.end(), packet.begin() + offset + DATA_LEN);
+        std::copy(msg.begin(), msg.end(), packet.data() + offset + DATA_LEN);
     }
 
     return packet;
