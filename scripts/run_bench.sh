@@ -17,6 +17,8 @@
 #   RUNS=5  SPEED=1  WINDOW_START=09:30:00  WINDOW_END=09:32:00
 #   CORE=2  BOOK_CORE=3  SIM_CORE=1  RETRANS_CORE=0  THREADS="1 2"
 #   XDP_IFACE=veth1  XDP_MODE=skb  BUILD=build-release
+#   WARMUP=6696720   messages not measured: everything before the window
+#                    (6,696,720 = first 09:30:00 message of 12302019.NASDAQ_ITCH50)
 
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -38,6 +40,7 @@ THREADS="${THREADS:-1 2}"
 XDP_IFACE="${XDP_IFACE:-veth1}"
 XDP_MODE="${XDP_MODE:-skb}"
 BUILD="${BUILD:-build-release}"
+WARMUP="${WARMUP:-6696720}"
 
 SIM="$BUILD/simulator/exch_sim"
 FH="$BUILD/feed_handler/feed_handler"
@@ -59,7 +62,7 @@ mkdir -p "$OUT"
     echo "cpus:     $(nproc)"
     echo "isolated: $(cat /sys/devices/system/cpu/isolated 2>/dev/null)"
     echo "clock:    $(cat /sys/devices/system/clocksource/clocksource0/current_clocksource)"
-    echo "workload: $WINDOW_START-$WINDOW_END at ${SPEED}x, $RUNS runs"
+    echo "workload: $WINDOW_START-$WINDOW_END at ${SPEED}x, $RUNS runs, warm-up $WARMUP messages"
     echo "cores:    receive $CORE, book $BOOK_CORE, sim $SIM_CORE, retrans $RETRANS_CORE"
     echo "xdp:      $XDP_IFACE mode $XDP_MODE"
 } > "$OUT/machine.txt"
@@ -82,7 +85,7 @@ for path in "${PATHS[@]}"; do
 
             fh_args=(--path "$path" --threads "$threads" --core "$CORE" --book-core "$BOOK_CORE"
                      --sample-every 10 --csv "$dir/rx_latency.csv" --e2e-file "$dir/e2e.bin"
-                     --idle-exit-s 10)
+                     --warmup "$WARMUP" --idle-exit-s 10)
             prefix=()
             if [[ "$path" == "xdp" ]]; then
                 fh_args+=(--iface "$XDP_IFACE" --xdp-mode "$XDP_MODE")
