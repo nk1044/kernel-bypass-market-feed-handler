@@ -83,6 +83,12 @@ int runWith(Source& source, const FeedConfig& config) {
         cout << "ring full spins:  " << ring_full_spins << '\n';
     }
 
+    // Sources with extra statistics (AF_XDP) print them too.
+    if constexpr (requires { source.printStats(cout); }) {
+        cout << "\n--- source ---\n";
+        source.printStats(cout);
+    }
+
     cout << "\n--- performance ---\n"
          << "elapsed:          " << seconds << " s\n"
          << "throughput:       " << static_cast<double>(stage.messages()) / seconds / 1e6 << " M msgs/s\n";

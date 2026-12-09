@@ -21,6 +21,40 @@ target_include_directories(recv PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(recv PUBLIC common moldudp)
 set_warnings(recv)
 
+# AF_XDP receive path: Linux only, needs libxdp-dev, libbpf-dev and clang.
+# When found, xdp_source.cpp is added to `recv`, HAVE_XDP is defined, and the
+# XDP program is compiled to feed_filter.bpf.o next to the feed_handler binary.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(LIBXDP QUIET IMPORTED_TARGET libxdp)
+        pkg_check_modules(LIBBPF QUIET IMPORTED_TARGET libbpf)
+    endif()
+    find_program(CLANG_BPF NAMES clang)
+endif()
+
+if(LIBXDP_FOUND AND LIBBPF_FOUND AND CLANG_BPF)
+    message(STATUS "AF_XDP support: ON (libxdp ${LIBXDP_VERSION}, libbpf ${LIBBPF_VERSION})")
+
+    target_sources(recv PRIVATE src/recv/xdp_source.cpp)
+    target_link_libraries(recv PUBLIC PkgConfig::LIBXDP PkgConfig::LIBBPF)
+    target_compile_definitions(recv PUBLIC HAVE_XDP)
+
+    execute_process(COMMAND uname -m OUTPUT_VARIABLE BPF_ARCH OUTPUT_STRIP_TRAILING_WHITESPACE)
+    set(BPF_OBJECT ${CMAKE_CURRENT_BINARY_DIR}/feed_filter.bpf.o)
+    add_custom_command(
+        OUTPUT ${BPF_OBJECT}
+        COMMAND ${CLANG_BPF} -O2 -g -target bpf
+                -I/usr/include/${BPF_ARCH}-linux-gnu
+                -c ${CMAKE_CURRENT_SOURCE_DIR}/bpf/feed_filter.bpf.c
+                -o ${BPF_OBJECT}
+        DEPENDS bpf/feed_filter.bpf.c
+        COMMENT "Compiling XDP program feed_filter.bpf.o")
+    add_custom_target(feed_filter_bpf ALL DEPENDS ${BPF_OBJECT})
+else()
+    message(STATUS "AF_XDP support: OFF (needs Linux + libxdp-dev + libbpf-dev + clang)")
+endif()
+
 # Pipeline pieces shared by the feed_handler program
 add_library(pipeline
     src/pipeline/feed_config.cpp
