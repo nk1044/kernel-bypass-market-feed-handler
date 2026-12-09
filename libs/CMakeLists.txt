@@ -3,7 +3,7 @@ add_library(common
     common/itch_file_reader.cpp
 )
 target_include_directories(common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_options(common PRIVATE -Wall -Wextra -Wpedantic)
+set_warnings(common)
 
 # MoldUDP64 packet encode/decode. Uses the byte-order helpers from common.
 add_library(moldudp
@@ -11,7 +11,7 @@ add_library(moldudp
 )
 target_include_directories(moldudp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(moldudp PUBLIC common)
-target_compile_options(moldudp PRIVATE -Wall -Wextra -Wpedantic)
+set_warnings(moldudp)
 
 # Unit tests
 add_executable(libs_tests

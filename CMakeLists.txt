@@ -6,6 +6,15 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Default to an optimised build when no type is given.
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
+include(Warnings)
+include(Sanitizers)   # must come before GoogleTest so it is built the same way
+
 # GoogleTest, downloaded at configure time (pinned version + hash).
 enable_testing()
 include(FetchContent)
@@ -22,9 +31,4 @@ add_subdirectory(libs)
 
 add_executable(market_feed_handler simulator/main.cpp)
 target_link_libraries(market_feed_handler PRIVATE common)
-
-target_compile_options(market_feed_handler PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
-)
+set_warnings(market_feed_handler)
