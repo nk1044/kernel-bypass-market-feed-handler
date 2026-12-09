@@ -25,7 +25,7 @@ struct XdpSourceConfig {
     std::string group = "239.1.1.1";
     uint16_t port = 30001;
     std::string bpf_object;      // path to feed_filter.bpf.o
-    uint32_t frames = 4096;      // UMEM frames
+    uint32_t frames = 4096;      // UMEM frames (power of two; also the Fill/RX ring size)
     uint32_t frame_size = 4096;  // bytes per frame
 };
 
