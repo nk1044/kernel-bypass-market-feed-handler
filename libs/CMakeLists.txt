@@ -1,6 +1,7 @@
 # Shared code. Compiled once; the simulator, tests (and later the feed handler) link it.
 add_library(common
     common/itch_file_reader.cpp
+    common/clock.cpp
 )
 target_include_directories(common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 set_warnings(common)
@@ -18,6 +19,7 @@ add_executable(libs_tests
     tests/test_byte_order.cpp
     tests/test_itch_file_reader.cpp
     tests/test_moldudp64.cpp
+    tests/test_clock.cpp
 )
 
 target_link_libraries(libs_tests PRIVATE moldudp GTest::gtest_main)  # moldudp brings common
