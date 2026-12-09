@@ -73,3 +73,7 @@ Testing/
 
 # Python
 __pycache__/
+
+# Raw benchmark output (GBs of CSV). Keep only summaries under results/dev-vm etc.
+results/*/*/*_r*/
+results/*/*/*.bin

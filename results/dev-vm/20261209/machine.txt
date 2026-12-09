@@ -1,0 +1,11 @@
+date:     2026-12-09T21:39:14+05:30
+commit:   f32b724
+kernel:   7.0.0-48-generic
+arch:     aarch64
+cpu:      -
+cpus:     6
+isolated: 2-3
+clock:    arch_sys_counter
+workload: 09:30:00-09:31:00 at 1x, 3 runs, warm-up 6696720 messages
+cores:    receive 2, book 3, sim 4, retrans 5
+xdp:      veth1 mode skb
