@@ -27,3 +27,12 @@ target_include_directories(sim_tests PRIVATE tests)
 target_link_libraries(sim_tests PRIVATE sim GTest::gtest_main)
 target_compile_options(sim_tests PRIVATE -Wall -Wextra -Wpedantic)
 gtest_discover_tests(sim_tests)
+
+# Programs
+add_executable(exch_sim apps/exch_sim.cpp)
+target_link_libraries(exch_sim PRIVATE sim)
+set_warnings(exch_sim)
+
+add_executable(mold_dump apps/mold_dump.cpp)
+target_link_libraries(mold_dump PRIVATE moldudp)
+set_warnings(mold_dump)
