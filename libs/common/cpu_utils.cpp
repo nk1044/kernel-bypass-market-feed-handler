@@ -24,7 +24,7 @@ bool pinThreadToCore(int core) {
 
     cpu_set_t set;
     CPU_ZERO(&set);
-    CPU_SET(core, &set);
+    CPU_SET(static_cast<std::size_t>(core), &set);
 
     return pthread_setaffinity_np(pthread_self(), sizeof(set), &set) == 0;
 #else

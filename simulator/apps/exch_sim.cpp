@@ -129,7 +129,7 @@ int main(int argc, char* argv[]) {
         fault_out.reserve(64);
 
         const size_t batch_size = pacer.isTimed() ? 1 : 64;
-        const uint64_t heartbeat_ns = static_cast<uint64_t>(config.heartbeat_ms) * 1'000'000ULL;
+        const uint64_t heartbeat_ns = static_cast<uint64_t>(config.heartbeat_ms) * uint64_t{1'000'000};
         Counters counters;
         uint8_t control[moldudp::HEADER_SIZE];
 
