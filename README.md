@@ -23,16 +23,20 @@ compared fairly:
 
 ## Roadmap
 
-| Phase | Description |
-|-------|-------------|
-| 1 | Environment setup, system tuning and measurement harness |
-| 2 | ITCH 5.0 parser and order book (file-based) |
-| 3 | Exchange simulator (MoldUDP64 multicast replay + fault injection) |
-| 4 | Baseline receiver with standard sockets |
-| 5 | Gap detection and recovery |
-| 6 | Busy polling and threading model |
-| 7 | AF_XDP kernel bypass |
-| 8 | Measurement, profiling and results |
+| Phase | Description | Status | Write-up |
+|-------|-------------|--------|----------|
+| 1 | Environment setup, system tuning and measurement harness | Done | [01](docs/01.phase1.md) |
+| 2 | ITCH 5.0 parser and order book (file-based) | Done, verified on a full day | [03](docs/03.phase2-itch-and-book.md) |
+| 3 | Exchange simulator (MoldUDP64 multicast replay + fault injection) | Done | [02](docs/02.exchange-simulator.md) |
+| 4 | Baseline receiver with standard sockets | Done | [04](docs/04.network-feed-handler.md) |
+| 5 | Gap detection and recovery | Done, books identical under faults | [04](docs/04.network-feed-handler.md) |
+| 6 | Busy polling and threading model | Done | [04](docs/04.network-feed-handler.md) |
+| 7 | AF_XDP kernel bypass | Code done; needs Linux build and run | [04](docs/04.network-feed-handler.md) |
+| 8 | Measurement, profiling and results | Scripts done; final numbers pending | `scripts/run_bench.sh` |
+
+Design: [docs/00.project-design.md](docs/00.project-design.md) ·
+decisions: [docs/decisions.md](docs/decisions.md) ·
+optimisation log: [docs/optimisation-log.md](docs/optimisation-log.md)
 
 ## Environment
 
@@ -182,31 +186,106 @@ scripts/fetch_itch.sh               # default day: 12302019
 scripts/fetch_itch.sh --list        # list available days
 ```
 
-## Build and Run
-
-Release build (optimised, use this for timing):
+## Build
 
 ```bash
-cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release
-./build-release/market_feed_handler ./data/12302019.NASDAQ_ITCH50
+cmake --preset release            # or: debug, relwithdebinfo, asan, tsan
+cmake --build --preset release
 ```
+
+On Linux with `libxdp-dev`, `libbpf-dev` and `clang` installed, CMake prints
+`AF_XDP support: ON` and also builds the XDP program `feed_filter.bpf.o`. Everything else
+builds on any POSIX system (macOS included).
 
 ## Tests
 
-Unit tests use GoogleTest, which CMake downloads the first time you configure.
-
 ```bash
-cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release
-ctest --test-dir build-release --output-on-failure
+scripts/check.sh            # debug build + all unit tests
+scripts/check.sh asan       # AddressSanitizer + UndefinedBehaviorSanitizer
+scripts/check.sh tsan       # ThreadSanitizer
 ```
 
-Run one test binary directly (shows each test by name):
+About 240 GoogleTest cases cover the byte readers, ITCH parser, both books (typed tests,
+so each test runs on both), order pool, hash map, price levels, zero-allocation hot path,
+MoldUDP64 codec, packer, history, pacer, fault injector, sender, retransmission server,
+sequence gate state machine, SPSC ring (20 M-item two-thread stress) and sockets.
+
+## Programs
+
+| Program | What it does |
+|---------|--------------|
+| `feed_handler/itch_count` | Count messages per type and validate framing |
+| `feed_handler/book_compare` | Fast book vs reference book, compared after every update |
+| `feed_handler/itch_replay` | File → parser → book; throughput, latency, snapshots |
+| `simulator/exch_sim` | Exchange simulator: MoldUDP64 multicast, pacing, faults, retransmission |
+| `simulator/mold_dump` | Debug receiver: gaps, duplicates, retransmission requests |
+| `feed_handler/feed_handler` | The network feed handler (`--path blocking\|recvmmsg\|busypoll\|kbusypoll\|xdp`, `--threads 1\|2`) |
+| `feed_handler/wire_latency` | Joins simulator send times with book-done times: wire-to-book latency |
+| `feed_handler/timer_bench`, `spsc_pingpong` | Micro-benchmarks: timer cost, cross-core handoff |
+
+## Run
+
+File-based (any OS):
 
 ```bash
-./build-release/libs/libs_tests
-./build-release/libs/libs_tests --gtest_filter='ByteOrderTest.*48*'   # only matching tests
+B=build-release
+$B/feed_handler/itch_count   data/12302019.NASDAQ_ITCH50
+$B/feed_handler/book_compare data/12302019.NASDAQ_ITCH50
+$B/feed_handler/itch_replay  data/12302019.NASDAQ_ITCH50 --sample-every 10
+```
+
+Network (Linux, after `scripts/net_up.sh`):
+
+```bash
+# receiver
+$B/feed_handler/feed_handler --path busypoll --core 2
+
+# exchange, in its own namespace: the 09:30 market open at real speed
+sudo ip netns exec exch $B/simulator/exch_sim --file data/12302019.NASDAQ_ITCH50 \
+    --mode window --window-start 09:30:00 --window-end 09:32:00 --core 1
+```
+
+Single machine without namespaces (e.g. macOS), over loopback:
+
+```bash
+$B/feed_handler/feed_handler --iface-addr 127.0.0.1 --retrans-addr 127.0.0.1
+$B/simulator/exch_sim --file data/12302019.NASDAQ_ITCH50 --iface-addr 127.0.0.1 \
+    --multicast-loop on --mode scaled --speed 2000 --batch-window-ns 1000000
+```
+
+Verification and benchmarks (Linux):
+
+```bash
+scripts/sim_integration.sh                     # simulator: clean, faults, retransmission, timed
+scripts/fault_suite.sh data/12302019.NASDAQ_ITCH50 blocking recvmmsg busypoll xdp
+scripts/run_bench.sh   data/12302019.NASDAQ_ITCH50 blocking recvmmsg busypoll kbusypoll xdp
+python3 scripts/plot_latency.py results/<host>/<timestamp>
+```
+
+## Results so far (development Mac, for relative comparison only)
+
+| Check | Result |
+|-------|--------|
+| Full day parsed (268,744,780 messages) | 0 bad lengths, 0 unknown types |
+| Fast book vs reference book | identical after all 263,241,937 book updates |
+| Hot path heap allocations | 0 |
+| File replay, parse + book | ~5.5 M msgs/s, p50 125 ns, p99 ~500 ns |
+| Simulator, full day, max mode | 10.1 M msgs/s |
+| Network book under 1% drop + burst + reorder + duplicate | identical to the file-built book, 0 stale |
+| SPSC ring handoff | ~60 ns one way, 92 M items/s |
+
+Headline numbers come from the Linux bench machine (`scripts/run_bench.sh`).
+
+## Repository layout
+
+```
+libs/common      byte order, ITCH file reader, clock/arch, latency recorder, CPU utils, UDP socket, SPSC ring
+libs/moldudp     MoldUDP64 codec, packet builder, retransmission request
+simulator/       packer, history, pacer, fault injector, sender, retransmission server, exch_sim, mold_dump
+feed_handler/    itch/ parser · book/ reference + fast book · recovery/ sequence gate ·
+                 recv/ socket + AF_XDP sources · pipeline/ · bpf/ XDP program · apps/ · bench/ · tests/
+scripts/         build/test, network setup, integration, fault suite, benchmarks, plotting
+docs/            design, phase write-ups, decisions, optimisation log
 ```
 
 ## License
